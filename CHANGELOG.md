@@ -98,6 +98,13 @@ All notable changes to Konode. Format loosely follows
 
 ### Fixed
 
+- **A brand-new, empty GitHub repository works as it is.** Test connection failed on a
+  private repository created on GitHub without a README, which is how the GitHub card asks
+  you to make one, with "Branch 'main' doesn't exist in owner/repo. Its default branch is
+  'main'." Until now the way around it was to add a README on github.com. Konode now
+  recognises an empty repository: the test says it will be set up at the first sync, and
+  the first sync makes its first commit on the branch you set. A branch name that is
+  really missing from a repository with commits is still reported as before.
 - **The unsaved-changes note in Settings is translated.** The line beside **Save changes**
   that says an edit is still waiting showed in English in every language since 1.2.0.
 - **The encryption messages send you to the right place.** When your other devices are

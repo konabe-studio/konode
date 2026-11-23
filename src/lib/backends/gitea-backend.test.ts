@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { GiteaBackend, forgeBaseUrl, giteaApiBase, normalizeForgeRepoSlug } from "./gitea-backend";
-import { GitHubBackend, isEmptyRepo } from "./github-backend";
+import { GitHubBackend, emptyFromMetadata } from "./github-backend";
 import { createBackend } from "./abstract-backend";
 import { backendOrigins, storageName } from "@/lib/sync/sync-engine";
 import { providerFromConfig, providerById } from "@/lib/storage-providers";
@@ -100,13 +100,14 @@ describe("normalizeForgeRepoSlug", () => {
   });
 });
 
-describe("isEmptyRepo", () => {
-  it("reads GitHub's missing default_branch and Gitea's empty flag", () => {
-    expect(isEmptyRepo({ default_branch: "main" })).toBe(false);
-    expect(isEmptyRepo({})).toBe(true); // GitHub, empty
-    // Gitea names a default branch for an empty repository too.
-    expect(isEmptyRepo({ empty: true, default_branch: "main" })).toBe(true);
-    expect(isEmptyRepo({ empty: false, default_branch: "main" })).toBe(false);
+describe("emptyFromMetadata", () => {
+  it("reads Gitea's empty flag, and leaves GitHub's named default branch undecided", () => {
+    // GitHub names a default branch for an empty repository too, with no `empty` field.
+    expect(emptyFromMetadata({ default_branch: "main" })).toBeNull();
+    expect(emptyFromMetadata({})).toBe(true); // no default branch at all
+    // Gitea names a default branch for an empty repository too, and says `empty`.
+    expect(emptyFromMetadata({ empty: true, default_branch: "main" })).toBe(true);
+    expect(emptyFromMetadata({ empty: false, default_branch: "main" })).toBe(false);
   });
 });
 
@@ -182,6 +183,28 @@ describe("Gitea requests", () => {
     const init = calls.find((c) => c.url.endsWith("/contents/README.md"));
     expect(init?.method).toBe("POST");
     expect(init?.body?.branch).toBe("konode");
+  });
+
+  it("takes the repository's word for it and asks no branch list", async () => {
+    // GitHub needs the list to tell an empty repository (`isRepoEmpty`). Gitea says
+    // `empty`, so a sync there costs no extra request.
+    const calls = serve((c) => {
+      if (c.url.endsWith("/repos/me/sync")) return { status: 200, json: { private: true, empty: false, default_branch: "main" } };
+      if (c.method === "GET") return { status: 404 };
+      return { status: 201 };
+    });
+    await new GiteaBackend(ready).upload(packet);
+    expect(calls.some((c) => c.url.includes("/branches"))).toBe(false);
+  });
+
+  it("names a mistyped branch in a repository that says it has commits", async () => {
+    serve((c) => {
+      if (c.url.endsWith("/user")) return { status: 200, json: { login: "me" } };
+      if (c.url.endsWith("/repos/me/sync")) return { status: 200, json: { private: true, empty: false, full_name: "me/sync", default_branch: "main" } };
+      return { status: 404 };
+    });
+    const r = await new GiteaBackend(cfg({ ...ready.gitea!, branch: "mian" })).testConnection();
+    expect(r).toEqual({ ok: false, message: "Branch 'mian' doesn't exist in me/sync. Its default branch is 'main'." });
   });
 
   it("reads a file's bytes from /raw, with the branch as ref", async () => {
