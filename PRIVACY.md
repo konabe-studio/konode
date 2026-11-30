@@ -1,6 +1,6 @@
 # Konode Privacy Policy
 
-_Last updated: November 23, 2026_
+_Last updated: November 27, 2026_
 
 ## The short version
 
@@ -8,7 +8,8 @@ Konode is a browser extension that syncs your own browser data to storage **you
 control**. We do not run any servers, we do not have a database, and we never
 receive your data. Everything you sync goes directly from your browser to the
 storage backend **you** choose and sign in to (Google Drive, Dropbox, GitHub, a Gitea
-or Forgejo server, or a WebDAV server). We don't track you, show ads, or use analytics.
+or Forgejo server, an S3-compatible bucket, or a WebDAV server). We don't track you, show
+ads, or use analytics.
 
 In plain terms: **your data stays yours.** Konode is the pipe, not the destination.
 
@@ -66,7 +67,9 @@ your own account:
 - **Google Drive** (via Google sign-in),
 - **Dropbox** (via Dropbox sign-in),
 - **GitHub** (via a personal access token you create),
-- a **Gitea or Forgejo server** (via an access token you create on it), or
+- a **Gitea or Forgejo server** (via an access token you create on it),
+- an **S3-compatible bucket** on Amazon S3, your own server (MinIO, RustFS and the
+  like) or a provider you use (via an access key you create there), or
 - a **WebDAV server** (your own, or a provider you use).
 
 Your synced data is written **directly from your browser to that backend, under your
@@ -75,14 +78,15 @@ receives, stores, processes, or has access to your synced data. We cannot see yo
 bookmarks, history, tabs, or extension list.
 
 Each backend is operated by a third party (Google, Dropbox, GitHub, or whoever runs
-your Gitea, Forgejo or WebDAV server).
+your Gitea, Forgejo, S3 or WebDAV server).
 Once your data is stored there, it is also subject to **that provider's** privacy
 policy and terms. Konode is not affiliated with these providers.
 
 ## Your credentials
 
 The credentials you enter (a Google or Dropbox OAuth token, a GitHub personal access
-token, a Gitea or Forgejo access token, or a WebDAV username and password) are stored **only on your device**, in the browser's own
+token, a Gitea or Forgejo access token, an S3 access key and its secret, or a WebDAV
+username and password) are stored **only on your device**, in the browser's own
 local extension storage (`storage.local`). They are used solely to
 authenticate to the backend you chose. They are **never transmitted to us** (we have
 no server to transmit them to) and are not shared with anyone else.
@@ -90,7 +94,8 @@ no server to transmit them to) and are not shared with anyone else.
 Browser extensions do not have access to the operating system's secure credential
 store, so these credentials are held in standard local extension storage. They never
 leave your device except as part of the authenticated request to your chosen
-backend.
+backend. An S3 secret key does not leave it even then: Konode signs each request with
+it, and only the signature is sent.
 
 The **encryption passphrase** (if you enable end-to-end encryption) is held the same
 way, in local extension storage on your device. It has to be available to the
@@ -176,11 +181,12 @@ Because Konode stores nothing on its own infrastructure, **you control retention
   To finish the job, remove Konode's Drive access under
   [Google account permissions](https://myaccount.google.com/permissions), remove Konode
   under [Dropbox connected apps](https://www.dropbox.com/account/connected_apps), delete the
-  GitHub, Gitea or Forgejo token you created, or revoke the WebDAV app password. Disconnecting Dropbox in
+  GitHub, Gitea or Forgejo token you created, delete the S3 access key, or revoke the
+  WebDAV app password. Disconnecting Dropbox in
   Konode's Settings also withdraws that device's access at Dropbox.
 - **On your backend:** you can delete the files Konode created (in the `Konode` /
-  `konode` folder of your Drive, repository, or WebDAV server, or `Apps/Konode` in your
-  Dropbox) at any time, directly through that provider.
+  `konode` folder of your Drive, repository, S3 bucket or WebDAV server, or `Apps/Konode`
+  in your Dropbox) at any time, directly through that provider.
 
 ## Children's privacy
 

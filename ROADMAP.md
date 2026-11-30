@@ -400,6 +400,10 @@ Sequenced by where our value prop is strongest, not by raw browser size:
    - [#52](https://github.com/konabe-studio/konode/issues/52) **S3-compatible storage.**
      The reporter self-hosts RustFS behind https, so a custom endpoint and path-style
      addressing are part of it from the start rather than assuming AWS. The token tier.
+     **Built** (2026-11-27, not yet released): an `s3` backend with SigV4 written on Web
+     Crypto and checked against AWS's published vectors, its own card and config block.
+     A Chromium and a Firefox device synced through a local S3 fake that verifies every
+     signature; a real MinIO or RustFS, and the reporter's own server, are still to come.
    - [#32](https://github.com/konabe-studio/konode/issues/32) **Gitea**, and with it
      Forgejo ([#76](https://github.com/konabe-studio/konode/issues/76), closed as a
      duplicate), whose API follows Gitea's. Gitea's contents API is shaped like GitHub's,
