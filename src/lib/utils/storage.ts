@@ -3,6 +3,7 @@ import type {
   BookmarkExclusion,
   KeptShellRecord,
   CreatedRecord,
+  MergeDateRecord,
   PeerRemovalRecord,
   DataType,
   SyncPacket,
@@ -119,6 +120,7 @@ export const KEYS = {
   BOOKMARK_APPEARED: "konode_bm_appeared",
   BOOKMARK_KEPT_SHELLS: "konode_bm_kept_shells",
   BOOKMARK_CREATED: "konode_bm_created",
+  BOOKMARK_MERGE_DATES: "konode_bm_merge_dates",
   BOOKMARK_PEER_REMOVED: "konode_bm_peer_removed",
   // Where this browser's `bookmarks.remove()` puts a bookmark instead of removing it (Opera's
   // Trash), once a merge has seen it happen. A remembered engine measurement.
@@ -518,6 +520,16 @@ export function updateCreated(
   mutate: (current: CreatedRecord[]) => CreatedRecord[]
 ): Promise<CreatedRecord[]> {
   return updateKey<CreatedRecord[]>(KEYS.BOOKMARK_CREATED, mutate, []);
+}
+
+// The peer's date for each bookmark a merge created here (see MergeDateRecord). Local-only.
+export async function getMergeDates(): Promise<MergeDateRecord[]> {
+  return get<MergeDateRecord[]>(KEYS.BOOKMARK_MERGE_DATES, []);
+}
+export function updateMergeDates(
+  mutate: (current: MergeDateRecord[]) => MergeDateRecord[]
+): Promise<MergeDateRecord[]> {
+  return updateKey<MergeDateRecord[]>(KEYS.BOOKMARK_MERGE_DATES, mutate, []);
 }
 
 // What peers' deletions removed here lately, for the mass-delete guard's window (see
