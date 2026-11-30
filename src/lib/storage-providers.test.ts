@@ -233,3 +233,31 @@ describe("the Dropbox card (1.7.0)", () => {
     expect(manifest.host_permissions.join(" ")).not.toMatch(/dropbox/);
   });
 });
+
+describe("the S3-compatible card (#52)", () => {
+  it("is a host card on the s3 backend, before the WebDAV catch-all, with a translated name", () => {
+    const p = providerById("s3");
+    expect(p).toMatchObject({ backend: "s3", needsHost: true, labelKey: "provider_s3_label" });
+    expect(providerLabel(p)).toBe(en("provider_s3_label"));
+    en(p.descKey);
+    en(p.hintKey);
+    en(p.noteKey!);
+    const ids = PROVIDERS.map((x) => x.id);
+    expect(ids.indexOf("s3")).toBe(ids.indexOf("webdav") - 1);
+    expect(providerFromConfig("s3", undefined)).toBe("s3");
+    // The WebDAV shapes would draw WebDAV fields; the S3 block keys on the backend.
+    expect(p.fixedUrl ?? p.regions ?? p.custom ?? p.signIn).toBeUndefined();
+  });
+
+  it("asks for the bucket's own origin, which carries the bucket under virtual-hosted addressing", async () => {
+    const { backendOrigins, storageName } = await import("@/lib/sync/sync-engine");
+    const cfg = (s3: Record<string, unknown>) => ({ type: "s3" as const, label: "S3", enabled: true, s3 });
+    const minio = cfg({ endpoint: "https://minio.example.com:9000", bucket: "sync" });
+    expect(backendOrigins(minio)).toEqual(["https://minio.example.com:9000/*"]);
+    expect(storageName(minio)).toBe("minio.example.com:9000");
+    const aws = cfg({ endpoint: "", region: "eu-west-1", bucket: "sync" });
+    expect(backendOrigins(aws)).toEqual(["https://sync.s3.eu-west-1.amazonaws.com/*"]);
+    // No bucket yet: nothing to ask for.
+    expect(backendOrigins(cfg({ endpoint: "https://minio.example.com" }))).toEqual([]);
+  });
+});

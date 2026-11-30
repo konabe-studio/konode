@@ -344,6 +344,51 @@
   "gitea_err_bad_url": {
     "message": "请输入你的服务器地址，例如 git.example.com。"
   },
+  "provider_s3_label": {
+    "message": "S3 兼容存储"
+  },
+  "provider_s3_desc": {
+    "message": "你的同步数据存放在 Amazon S3 或其他 S3 兼容服务（如 MinIO、RustFS、Cloudflare R2、Backblaze B2 或 Wasabi）的存储桶中，Konode 通过访问密钥进行访问。"
+  },
+  "provider_s3_hint": {
+    "message": "MinIO, R2, B2, Wasabi"
+  },
+  "provider_s3_note": {
+    "message": "请先创建存储桶：Konode 不会自动创建。为访问密钥授予在其中列出、读取、写入和删除对象的权限；如使用 Amazon S3，请将“端点”留空。然后在浏览器询问时，允许 Konode 访问你的服务器。"
+  },
+  "opt_s3_endpoint_label": {
+    "message": "端点"
+  },
+  "opt_s3_bucket_label": {
+    "message": "存储桶"
+  },
+  "opt_s3_access_key_label": {
+    "message": "访问密钥 ID"
+  },
+  "opt_s3_secret_label": {
+    "message": "秘密访问密钥"
+  },
+  "opt_s3_prefix_label": {
+    "message": "路径前缀"
+  },
+  "opt_s3_path_style_label": {
+    "message": "路径样式访问"
+  },
+  "opt_s3_path_style_desc": {
+    "message": "以 服务器/存储桶 而不是 存储桶.服务器 的形式访问存储桶。MinIO、RustFS 等自托管服务器需要开启，Amazon S3 需要关闭。"
+  },
+  "s3_err_http": {
+    "message": "Konode 不会通过 http:// 连接 S3 服务器，因为你的同步数据和签名请求都会以未加密的方式传输。请使用 https:// 地址。http:// 仅适用于本机上的服务器（localhost）。"
+  },
+  "s3_err_perms": {
+    "message": "Konode 需要访问你的 S3 服务器的权限。请在浏览器询问时允许，然后重试。"
+  },
+  "s3_err_perms_no_prompt": {
+    "message": "此浏览器无法显示权限提示，因此 Konode 无法请求访问你的 S3 服务器。请在浏览器扩展设置的 Konode 权限页面中授予权限，然后重试。"
+  },
+  "s3_err_bad_settings": {
+    "message": "请填写存储桶和两个密钥，并检查端点：应为 s3.example.com 这样的地址，使用 Amazon S3 时留空。"
+  },
   "provider_webdav_desc": {
     "message": "Synology、kDrive，或任何其他 WebDAV 服务器。"
   },

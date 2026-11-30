@@ -356,6 +356,51 @@
   "gitea_err_bad_url": {
     "message": "Gib die Adresse deines Servers ein, zum Beispiel git.example.com."
   },
+  "provider_s3_label": {
+    "message": "S3-kompatibel"
+  },
+  "provider_s3_desc": {
+    "message": "Deine Sync-Daten liegen in einem Bucket bei Amazon S3 oder einem anderen S3-kompatiblen Dienst, etwa MinIO, RustFS, Cloudflare R2, Backblaze B2 oder Wasabi. Konode greift mit einem Zugriffsschlüssel darauf zu."
+  },
+  "provider_s3_hint": {
+    "message": "MinIO, R2, B2, Wasabi"
+  },
+  "provider_s3_note": {
+    "message": "Lege den Bucket zuerst an, Konode erstellt keinen. Gib dem Zugriffsschlüssel die Berechtigung, darin Objekte aufzulisten, zu lesen, zu schreiben und zu löschen, und lass Endpunkt für Amazon S3 leer. Erlaube Konode danach den Zugriff auf deinen Server, wenn der Browser fragt."
+  },
+  "opt_s3_endpoint_label": {
+    "message": "Endpunkt"
+  },
+  "opt_s3_bucket_label": {
+    "message": "Bucket"
+  },
+  "opt_s3_access_key_label": {
+    "message": "Zugriffsschlüssel-ID"
+  },
+  "opt_s3_secret_label": {
+    "message": "Geheimer Zugriffsschlüssel"
+  },
+  "opt_s3_prefix_label": {
+    "message": "Pfadpräfix"
+  },
+  "opt_s3_path_style_label": {
+    "message": "Adressierung im Pfadstil"
+  },
+  "opt_s3_path_style_desc": {
+    "message": "Erreicht den Bucket unter server/bucket statt bucket.server. Selbst gehostete Server wie MinIO und RustFS brauchen das eingeschaltet, Amazon S3 ausgeschaltet."
+  },
+  "s3_err_http": {
+    "message": "Konode verbindet sich nicht über http:// mit einem S3-Server, weil deine Sync-Daten und deine signierten Anfragen sonst unverschlüsselt übertragen würden. Verwende eine https://-Adresse. http:// funktioniert nur für einen Server auf diesem Computer (localhost)."
+  },
+  "s3_err_perms": {
+    "message": "Konode braucht die Berechtigung, deinen S3-Server zu erreichen. Erlaube sie, wenn der Browser fragt, und versuche es dann erneut."
+  },
+  "s3_err_perms_no_prompt": {
+    "message": "Dieser Browser kann keine Berechtigungsdialoge anzeigen, daher konnte Konode nicht um Zugriff auf deinen S3-Server bitten. Erteile ihn auf der Berechtigungsseite von Konode in den Erweiterungseinstellungen deines Browsers und versuche es dann erneut."
+  },
+  "s3_err_bad_settings": {
+    "message": "Fülle den Bucket und beide Schlüssel aus und prüfe den Endpunkt: eine Adresse wie s3.example.com, oder leer für Amazon S3."
+  },
   "provider_webdav_desc": {
     "message": "Synology, kDrive oder ein beliebiger anderer WebDAV-Server."
   },

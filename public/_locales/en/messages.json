@@ -437,6 +437,66 @@
     "message": "Enter your server's address, such as git.example.com.",
     "description": "The Gitea / Forgejo server address field is empty or not an address. git.example.com is an example host: keep it as it is."
   },
+  "provider_s3_label": {
+    "message": "S3-compatible",
+    "description": "Name of the storage card for Amazon S3 and the services that speak its API. S3 is a product name: keep it, and translate only the word with it."
+  },
+  "provider_s3_desc": {
+    "message": "Your synced data lives in a bucket on Amazon S3 or another S3-compatible service, such as MinIO, RustFS, Cloudflare R2, Backblaze B2 or Wasabi. Konode reaches it with an access key.",
+    "description": "Description of the S3-compatible storage card. The service names are product names: never translate them."
+  },
+  "provider_s3_hint": {
+    "message": "MinIO, R2, B2, Wasabi",
+    "description": "The short line under the S3-compatible card's name on the Settings grid: product names, the same in every language."
+  },
+  "provider_s3_note": {
+    "message": "Create the bucket first: Konode doesn't create one. Give the access key permission to list, read, write and delete objects in it, and leave Endpoint empty for Amazon S3. Then allow Konode to reach your server when the browser asks.",
+    "description": "Shown once the S3-compatible card is selected. Endpoint is the name of the field above it: use your translation of opt_s3_endpoint_label."
+  },
+  "opt_s3_endpoint_label": {
+    "message": "Endpoint",
+    "description": "Label of the S3 server address field. Use the word S3 services use in your language; many keep Endpoint."
+  },
+  "opt_s3_bucket_label": {
+    "message": "Bucket",
+    "description": "Label (Settings) and placeholder (setup wizard) of the S3 bucket name field. Bucket is S3's own term: use the one S3 services use in your language."
+  },
+  "opt_s3_access_key_label": {
+    "message": "Access key ID",
+    "description": "Label (Settings) and placeholder (setup wizard) of the S3 access key ID field. Match the term S3 consoles use in your language."
+  },
+  "opt_s3_secret_label": {
+    "message": "Secret access key",
+    "description": "Label (Settings) and placeholder (setup wizard) of the S3 secret access key field. Match the term S3 consoles use in your language."
+  },
+  "opt_s3_prefix_label": {
+    "message": "Path prefix",
+    "description": "Label of the field naming the folder in the bucket where Konode keeps its files. S3 calls such a folder a prefix."
+  },
+  "opt_s3_path_style_label": {
+    "message": "Path-style addressing",
+    "description": "Name of an S3 setting. Use the term S3 documentation in your language uses."
+  },
+  "opt_s3_path_style_desc": {
+    "message": "Reach the bucket at server/bucket instead of bucket.server. Self-hosted servers such as MinIO and RustFS need this on, Amazon S3 needs it off.",
+    "description": "server/bucket and bucket.server are the two shapes of an address: translate the words, keep the slash and the dot."
+  },
+  "s3_err_http": {
+    "message": "Konode does not connect to an S3 server over http://, because your synced data and your signed requests would travel unencrypted. Use an https:// address. http:// works only for a server on this computer (localhost).",
+    "description": "Why a plain http:// S3 endpoint is refused. Keep http://, https:// and localhost as they are."
+  },
+  "s3_err_perms": {
+    "message": "Konode needs permission to reach your S3 server. Allow it when the browser asks, then try again.",
+    "description": "The browser's permission to reach the user's S3 server was declined."
+  },
+  "s3_err_perms_no_prompt": {
+    "message": "This browser can't show permission prompts, so Konode couldn't ask for access to your S3 server. Grant it on Konode's permissions screen in your browser's extension settings, then try again.",
+    "description": "On a browser that cannot show permission prompts (Firefox for Android), the S3 server's host permission has to be granted in the browser's extension settings."
+  },
+  "s3_err_bad_settings": {
+    "message": "Fill in the bucket and both keys, and check the endpoint: an address such as s3.example.com, or empty for Amazon S3.",
+    "description": "The S3 settings are incomplete or the endpoint is not an address. s3.example.com is an example host: keep it as it is."
+  },
   "provider_webdav_desc": {
     "message": "Synology, kDrive, or any other WebDAV server."
   },
