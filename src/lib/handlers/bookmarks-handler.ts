@@ -1,7 +1,7 @@
 import type {
   SyncBookmark, Tombstone, MoveRecord, FolderMoveRecord, TitleRecord, FolderRenameRecord,
-  FolderDeleteRecord, AppearedRecord, KeptShellRecord, CreatedRecord, BookmarkPayload, ConflictStrategy,
-  BookmarkExclusion, BlockedBookmark,
+  FolderDeleteRecord, AppearedRecord, KeptShellRecord, CreatedRecord, MergeDateRecord, BookmarkPayload,
+  ConflictStrategy, BookmarkExclusion, BlockedBookmark,
 } from "@/lib/types";
 import { logger } from "@/lib/utils/logger";
 import {
@@ -14,7 +14,7 @@ import {
   updateFolderDeletes,
   getAppeared, updateAppeared, getKeptShells, updateKeptShells,
   getCreated, updateCreated, getPeerRemovals, updatePeerRemovals, getBookmarkExclusions,
-  getTrashMark, setTrashMark,
+  getTrashMark, setTrashMark, getMergeDates, updateMergeDates,
 } from "@/lib/utils/storage";
 import {
   asRootKind, browserOwnRootIds, defaultOtherRootId, findLocalRootByKind, hasFlaggedRoot, matchLocalRoot,
@@ -432,6 +432,53 @@ function withAppearance(tree: SyncBookmark[], appeared: Map<string, number>): Sy
   return tree.map(walk);
 }
 
+// ─── Merge dates (the peer's date for a bookmark a merge created, see MergeDateRecord) ──
+
+/** The records still worth holding: the newest per id, younger than the tombstone TTL (no
+ *  deletion older than that is left to compare against), and, given the tree, only for a
+ *  bookmark still here under the URL the merge created it with. */
+export function gcMergeDates(list: MergeDateRecord[], tree?: SyncBookmark[]): MergeDateRecord[] {
+  const cutoff = Date.now() - TOMBSTONE_TTL_MS;
+  const here = tree
+    ? new Map(flattenNodes(tree).filter((n) => n.url).map((n) => [n.id, canonicalUrlKey(n.url as string)]))
+    : undefined;
+  const byId = new Map<string, MergeDateRecord>();
+  for (const r of list) {
+    if (r.at < cutoff) continue;
+    if (here && here.get(r.id) !== canonicalUrlKey(r.url)) continue;
+    const held = byId.get(r.id);
+    if (!held || r.at > held.at) byId.set(r.id, r);
+  }
+  return [...byId.values()];
+}
+
+/** local id → the peer's date, for every bookmark a merge made that is still as it made it. */
+function toMergeDateMap(list: MergeDateRecord[], tree: SyncBookmark[]): Map<string, number> {
+  return new Map(gcMergeDates(list, tree).map((r) => [r.id, r.dateAdded]));
+}
+
+/** When `n` counts as added: the peer's date when a merge made it and that date is older than
+ *  the copy, else the browser's. */
+function addedAt(n: SyncBookmark, mergeDates: Map<string, number>): number {
+  const own = n.dateAdded ?? 0;
+  const peer = mergeDates.get(n.id);
+  return peer !== undefined && peer < own ? peer : own;
+}
+
+/** The tree with each bookmark a merge made carrying the peer's date, the one a deletion is
+ *  compared against, instead of the moment of the copy. */
+function withMergeDates(tree: SyncBookmark[], mergeDates: Map<string, number>): SyncBookmark[] {
+  if (!mergeDates.size) return tree;
+  const walk = (n: SyncBookmark): SyncBookmark => {
+    if (n.url) {
+      const at = addedAt(n, mergeDates);
+      return at !== n.dateAdded ? { ...n, dateAdded: at } : n;
+    }
+    return n.children ? { ...n, children: n.children.map(walk) } : n;
+  };
+  return tree.map(walk);
+}
+
 // ─── Creations (what the browser kept of a merge's creates, see CreatedRecord) ──
 
 // How long a create has to survive before a merge that finds it in place stops watching it.
@@ -832,6 +879,14 @@ export async function exportBookmarkPayload(): Promise<BookmarkPayload> {
   // Snapshot the current (full) tree so a later URL edit can find the replaced
   // url by id and tombstone it (see recordUrlChange). This is the state peers hold.
   await setBookmarkCache(tree);
+  // GC'd against the tree, so a bookmark that went, or changed URL, takes its record with it.
+  // On a device that joined a group this holds nearly every bookmark, so it is written back
+  // only when the GC dropped something, not on every export.
+  const heldMergeDates = await getMergeDates();
+  if (gcMergeDates(heldMergeDates, tree).length !== heldMergeDates.length) {
+    await updateMergeDates((current) => gcMergeDates(current, tree));
+  }
+  const mergeDates = toMergeDateMap(heldMergeDates, tree);
   // A bookmark this browser keeps under another URL than a peer gave it goes out under the
   // peer's URL (#41). Published as kept, `neo://newtab/` reached the Chrome peer as a
   // bookmark of its own, a dead link there, and since that peer's tree then listed the kept
@@ -848,7 +903,7 @@ export async function exportBookmarkPayload(): Promise<BookmarkPayload> {
   // Don't sync empty folders — a folder carries no tombstone, so leaving empty
   // folders in the payload is what made a deleted folder resurrect from a peer.
   return {
-    tree: inPeerForm(withAppearance(pruneEmptyFolders(tree), toAppearedMap(gcedAppeared)), forms),
+    tree: inPeerForm(withAppearance(withMergeDates(pruneEmptyFolders(tree), mergeDates), toAppearedMap(gcedAppeared)), forms),
     tombstones: publishableTombstones(gced, tree, forms), moves: gcedMoves.map(asPeer),
     folderMoves: gcedFolderMoves.map(asPeerMark), titles: gcedTitles.map(asPeer), folderRenames: gcedRenames.map(asPeerMark),
     folderDeletes: publishableFolderDeletes(gcedFolderDeletes, tree),
@@ -1327,15 +1382,20 @@ async function mergeBookmarks(
   // the newest dateAdded, or later if an import kept an older date than the moment the
   // bookmark actually arrived (#27): a restore from a browser backup is the user's newest
   // intent however old the dates it brings back.
-  const localFlat = flattenNodes(await exportBookmarks()).filter((n) => n.url);
+  // A bookmark an earlier merge made counts from the peer's date, not the moment of the copy
+  // (MergeDateRecord): a copy made from a peer's file read just before that peer deleted the
+  // bookmark must not outrank the deletion.
+  const localTree = await exportBookmarks();
+  const localFlat = flattenNodes(localTree).filter((n) => n.url);
   const appeared = toAppearedMap(await getAppeared());
+  const mergeDates = toMergeDateMap(await getMergeDates(), localTree);
   const localByUrl = new Map<string, { ids: string[]; dateAdded: number }>();
   for (const n of localFlat) {
     if (!n.url) continue;
     const key = canonicalUrlKey(n.url);
     const e = localByUrl.get(key) ?? { ids: [], dateAdded: appeared.get(key) ?? 0 };
     e.ids.push(n.id);
-    e.dateAdded = Math.max(e.dateAdded, n.dateAdded ?? 0);
+    e.dateAdded = Math.max(e.dateAdded, addedAt(n, mergeDates));
     localByUrl.set(key, e);
   }
 
@@ -1357,6 +1417,8 @@ async function mergeBookmarks(
   const mergeStart = Date.now();
   const created = toCreatedMap(await getCreated());
   let createdDirty = false;
+  /** The peer's date for each bookmark this merge creates (MergeDateRecord). */
+  const newMergeDates: MergeDateRecord[] = [];
   /** The key of the copy this browser keeps in place of the peer's `key`, if it differs. */
   const keptKey = (key: string): string | undefined => {
     const kept = created.get(key)?.kept;
@@ -1778,6 +1840,10 @@ async function mergeBookmarks(
         }
         created.set(urlKey, madeUrl ? { url: node.url, at: Date.now(), kept: madeUrl } : { url: node.url, at: Date.now() });
         createdDirty = true;
+        const madeAt = Date.now();
+        if (made?.id && node.dateAdded > 0 && node.dateAdded < madeAt) {
+          newMergeDates.push({ id: made.id, url: made.url ?? node.url, dateAdded: node.dateAdded, at: madeAt });
+        }
       } catch (err) {
         logger.error(`Bookmark merge add: ${node.title}`, err);
       }
@@ -2003,6 +2069,7 @@ async function mergeBookmarks(
     }
   }
   if (createdDirty) await updateCreated(() => [...created.values()]);
+  if (newMergeDates.length) await updateMergeDates((current) => gcMergeDates([...current, ...newMergeDates]));
 
   // The most informative line about what a sync actually DID to the tree, so it belongs
   // in the user's Activity log — but only when it changed something. Every idle cycle

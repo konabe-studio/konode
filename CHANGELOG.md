@@ -5,6 +5,13 @@ All notable changes to Konode. Format loosely follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A bookmark you deleted could come back.** If another device was copying it from this one
+  at about the moment you deleted it, the copy counted as newer than your deletion: the
+  bookmark returned here and stayed on the other device. A copy now counts from when the
+  bookmark was first added, so your deletion wins on both.
+
 ## [1.7.0] - 2026-11-27
 
 ### Added

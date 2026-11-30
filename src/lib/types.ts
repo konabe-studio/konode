@@ -211,6 +211,24 @@ export interface CreatedRecord {
 }
 
 /**
+ * The `dateAdded` a peer gave a bookmark that a merge created on THIS device.
+ *
+ * The browser stamps a created bookmark with the moment of the create, and `dateAdded` is what
+ * every device compares a deletion against. A copy made from a peer's file read just before
+ * that peer deleted the bookmark therefore looked newer than the deletion: the deleting device
+ * took the bookmark back from the copy, and this device refused the deletion. The merge and the
+ * export read the peer's date in place of the browser's for as long as the bookmark is the one
+ * the merge made. Local-only, by local id; `url` is what it was created under, so a URL edit
+ * ends it, and a bookmark added again by hand is a new id with its own date.
+ */
+export interface MergeDateRecord {
+  id: string;
+  url: string;
+  dateAdded: number; // epoch ms, the peer's
+  at: number;        // epoch ms, when the merge created it; the record expires with the tombstone TTL
+}
+
+/**
  * A bookmark a PEER's deletion removed here, for the mass-delete guard's window (#41).
  *
  * The guard used to judge each merge on its own, so a deletion that arrived in several
