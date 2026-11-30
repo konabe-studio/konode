@@ -4,6 +4,7 @@ import type { SyncSettings, SyncState, DataType, SyncPacket, SyncSession, SyncEx
 import { createBackend } from "@/lib/backends/abstract-backend";
 import { normalizeRepoSlug } from "@/lib/backends/github-backend";
 import { forgeBaseUrl, normalizeForgeRepoSlug } from "@/lib/backends/gitea-backend";
+import { s3Prefix, s3Target } from "@/lib/backends/s3-backend";
 import { DROPBOX_ORIGINS } from "@/lib/backends/dropbox-oauth";
 import { createSnapshot as writeSnapshot, listSnapshots as readSnapshots, restoreSnapshot as applySnapshot, deleteSnapshot as dropSnapshot, type SnapshotMeta } from "@/lib/sync/snapshots";
 import {
@@ -251,6 +252,11 @@ export function backendOrigins(cfg: BackendConfig | undefined): string[] {
     }
     case "dropbox":
       return [...DROPBOX_ORIGINS];
+    case "s3": {
+      // The bucket's own origin: under virtual-hosted addressing the bucket is in the host.
+      const t = s3Target(cfg.s3);
+      return t ? [t.origin + "/*"] : [];
+    }
     default:
       return [];
   }
@@ -269,6 +275,8 @@ export function storageName(cfg: BackendConfig | undefined): string {
       try { return new URL(forgeBaseUrl(cfg.gitea?.url)).host; } catch { return "your storage"; }
     case "dropbox":
       return "Dropbox";
+    case "s3":
+      return s3Target(cfg.s3)?.host ?? "your storage";
     default:
       return "your storage";
   }
@@ -297,7 +305,7 @@ export async function explainSyncFailure(err: unknown, cfg: BackendConfig | unde
   const origins = backendOrigins(cfg);
   if (!origins.length || (await hasPermission({ origins }))) return msg;
 
-  const where = (cfg?.type === "webdav" && cfg.webdav?.url) || (cfg?.type === "gitea" && cfg.gitea?.url)
+  const where = (cfg?.type === "webdav" && cfg.webdav?.url) || (cfg?.type === "gitea" && cfg.gitea?.url) || (cfg?.type === "s3" && s3Target(cfg.s3))
     ? storageName(cfg)
     : "your storage provider";
   // Cause and cure FIRST, original last. The popup clamps this to two lines, and it was
@@ -1307,6 +1315,8 @@ export class SyncEngine {
         return JSON.stringify(["gitea", forgeBaseUrl(cfg.gitea?.url), cfg.gitea?.repo ?? "", cfg.gitea?.branch ?? "", cfg.gitea?.path ?? ""]);
       case "dropbox":
         return JSON.stringify(["dropbox", cfg.dropbox?.account ?? ""]);
+      case "s3":
+        return JSON.stringify(["s3", s3Target(cfg.s3)?.bucketUrl ?? "", s3Prefix(cfg.s3)]);
       default:
         return JSON.stringify([cfg.type]);
     }
@@ -1701,6 +1711,10 @@ export class SyncEngine {
       case "dropbox":
         // The account, not a folder: an App folder app always writes to its own folder.
         return `dropbox:${cfg.dropbox?.account ?? "default"}`;
+      case "s3":
+        // The bucket's address and the folder in it. Not the keys: another key on the same
+        // bucket writes to the same place.
+        return `s3:${s3Target(cfg.s3)?.bucketUrl ?? ""}/${s3Prefix(cfg.s3)}`;
       case "webdav": {
         const w = cfg.webdav;
         return `webdav:${w?.username ?? ""}@${(w?.url ?? "").replace(/\/$/, "")}/${w?.path ?? "konode"}`;

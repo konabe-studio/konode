@@ -9,6 +9,7 @@ import {
 import { loadDraft, saveDraft, clearDraft, type DraftStep } from "@/lib/onboarding-draft";
 import { isRefusedHttpUrl, isSecureBackendUrl } from "@/lib/utils/url";
 import { forgeBaseUrl } from "@/lib/backends/gitea-backend";
+import { inferS3Region, s3Target, s3SettingsProblem } from "@/lib/backends/s3-backend";
 
 // Some engines (notably iOS WebKit, e.g. Orion) don't support interactive Google
 // sign-in; gate the Drive option so users aren't sent into a dead end.
@@ -96,6 +97,15 @@ export default function OnboardingApp() {
   const [giteaToken, setGiteaToken] = useState("");
   const [giteaRepo, setGiteaRepo] = useState("");
   const [giteaBranch, setGiteaBranch] = useState("main");
+  // S3 and S3-compatible storage (#52). The fields setup needs and no more: the folder in
+  // the bucket and path-style addressing keep their defaults here (`konode`, on for a custom
+  // endpoint) and are in Settings for anyone who needs them changed. Not checked as typed,
+  // like Gitea: the server can be reached only once Finish has asked for its host.
+  const [s3Endpoint, setS3Endpoint] = useState("");
+  const [s3Region, setS3Region] = useState("");
+  const [s3Bucket, setS3Bucket] = useState("");
+  const [s3AccessKeyId, setS3AccessKeyId] = useState("");
+  const [s3SecretAccessKey, setS3SecretAccessKey] = useState("");
   // Latest-wins guard + debounce timer for the token check. See scheduleVerify.
   const verifySeq = useRef(0);
   const verifyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -171,6 +181,12 @@ export default function OnboardingApp() {
   const webdavUrlRefused = isRefusedHttpUrl(effectiveWebdavUrl);
   const giteaBase = forgeBaseUrl(giteaUrl);
   const giteaUrlRefused = isRefusedHttpUrl(giteaUrl);
+  // What the S3 fields add up to, as Settings would save them.
+  const s3Settings = {
+    endpoint: s3Endpoint.trim(), region: s3Region.trim(), bucket: s3Bucket.trim(),
+    accessKeyId: s3AccessKeyId.trim(), secretAccessKey: s3SecretAccessKey,
+  };
+  const s3EndpointRefused = isRefusedHttpUrl(s3Endpoint);
 
   // Per-card WebDAV credentials, remembered while the wizard is open. The fields are
   // shared by every WebDAV card, so switching swaps them rather than wiping them —
@@ -302,6 +318,11 @@ export default function OnboardingApp() {
         setGiteaToken(draft.giteaToken);
         setGiteaRepo(draft.giteaRepo);
         setGiteaBranch(draft.giteaBranch);
+        setS3Endpoint(draft.s3Endpoint);
+        setS3Region(draft.s3Region);
+        setS3Bucket(draft.s3Bucket);
+        setS3AccessKeyId(draft.s3AccessKeyId);
+        setS3SecretAccessKey(draft.s3SecretAccessKey);
         setWebdavUrl(draft.webdavUrl);
         setWebdavUser(draft.webdavUser);
         setWebdavPass(draft.webdavPass);
@@ -331,6 +352,7 @@ export default function OnboardingApp() {
         step: step as DraftStep, deviceLabel, provider,
         githubToken, githubRepo, githubBranch,
         giteaUrl, giteaToken, giteaRepo, giteaBranch,
+        s3Endpoint, s3Region, s3Bucket, s3AccessKeyId, s3SecretAccessKey,
         webdavUrl, webdavUser, webdavPass, ncHost,
         dataTypes, bookmarkExclusions: exclusions,
       }).catch(() => { /* a draft that cannot be written costs a retype, nothing more */ });
@@ -338,6 +360,7 @@ export default function OnboardingApp() {
     return () => clearTimeout(id);
   }, [restored, step, deviceLabel, provider, githubToken, githubRepo, githubBranch,
     giteaUrl, giteaToken, giteaRepo, giteaBranch,
+    s3Endpoint, s3Region, s3Bucket, s3AccessKeyId, s3SecretAccessKey,
     webdavUrl, webdavUser, webdavPass, ncHost, dataTypes, exclusions]);
 
   useEffect(() => {
@@ -383,6 +406,7 @@ export default function OnboardingApp() {
     if (provider === "dropbox") return !!dropboxUser;
     if (provider === "github") return !!githubUser && !!githubRepo;
     if (provider === "gitea") return !!giteaBase && isSecureBackendUrl(giteaBase) && !!giteaToken.trim() && !!giteaRepo.trim();
+    if (provider === "s3") return !s3SettingsProblem(s3Settings);
     if (provider === "nextcloud") return !!(ncHost && webdavUser && webdavPass);
     if (webdavUrlRefused) return false;
     return !!(effectiveWebdavUrl && webdavUser && webdavPass);
@@ -447,6 +471,19 @@ export default function OnboardingApp() {
       }
       origins.push(new URL(giteaBase).origin + "/*");
     }
+    if (backend === "s3") {
+      // As Gitea: synchronous, and a restored draft may carry settings Continue would refuse.
+      if (s3EndpointRefused) {
+        setSetupError(t("s3_err_http"));
+        return;
+      }
+      const target = s3Target(s3Settings);
+      if (!target || s3SettingsProblem(s3Settings)) {
+        setSetupError(t("s3_err_bad_settings"));
+        return;
+      }
+      origins.push(target.origin + "/*");
+    }
     // Granted at sign-in already, so normally no prompt: asked again in case it was taken
     // back in the browser's settings since.
     if (backend === "dropbox") origins.push(...DROPBOX_ORIGINS);
@@ -480,6 +517,7 @@ export default function OnboardingApp() {
             : !origins.length
               ? t("onb_err_perms_types")
               : backend === "gitea" ? t("gitea_err_perms")
+              : backend === "s3" ? t("s3_err_perms")
               : backend === "dropbox" ? t("dropbox_err_perms") : t("onb_err_perms_webdav")
         );
         return;
@@ -514,6 +552,13 @@ export default function OnboardingApp() {
         backends.push({
           type: "gitea" as const, label: "Gitea / Forgejo", enabled: true,
           gitea: { url: giteaBase, token: giteaToken.trim(), repo: giteaRepo.trim(), branch: giteaBranch.trim() || "main" },
+        });
+      } else if (backend === "s3") {
+        // Region left out when empty, so it keeps following the endpoint; the folder and
+        // path-style addressing keep their defaults.
+        backends.push({
+          type: "s3" as const, label: "S3", enabled: true,
+          s3: { ...s3Settings, region: s3Settings.region || undefined },
         });
       } else if (backend === "webdav") {
         backends.push({
@@ -938,6 +983,46 @@ export default function OnboardingApp() {
                           {t("gitea_token_link")}
                         </a>
                       )}
+                    </div>
+                  )}
+
+                  {/* S3-compatible: the endpoint, the bucket, the region (empty follows the
+                      endpoint), and the key pair */}
+                  {on && p.backend === "s3" && (
+                    <div style={S.authPanel} onClick={(e) => e.stopPropagation()}>
+                      <input style={{ ...S.input, fontFamily: "monospace" }}
+                        placeholder="s3.example.com" /* an example host, the same in every language */
+                        spellCheck={false}
+                        value={s3Endpoint} onChange={(e) => setS3Endpoint(e.target.value)} />
+                      {s3EndpointRefused && (
+                        <div style={S.errorRow} role="alert"><XCircle size={12} style={{ flexShrink: 0 }} /> {t("s3_err_http")}</div>
+                      )}
+                      <input style={{ ...S.input, fontFamily: "monospace" }}
+                        placeholder={t("opt_s3_bucket_label")}
+                        spellCheck={false}
+                        value={s3Bucket} onChange={(e) => setS3Bucket(e.target.value)} />
+                      <input style={{ ...S.input, fontFamily: "monospace" }}
+                        placeholder={`${t("opt_region_label")} (${inferS3Region(s3Endpoint)})`}
+                        spellCheck={false}
+                        value={s3Region} onChange={(e) => setS3Region(e.target.value)} />
+                      <input style={{ ...S.input, fontFamily: "monospace" }}
+                        placeholder={t("opt_s3_access_key_label")}
+                        autoComplete="off" spellCheck={false}
+                        value={s3AccessKeyId} onChange={(e) => setS3AccessKeyId(e.target.value)} />
+                      <div style={{ position: "relative" }}>
+                        <input
+                          style={{ ...S.input, fontFamily: "monospace", paddingRight: 32 }}
+                          type={showToken ? "text" : "password"}
+                          placeholder={t("opt_s3_secret_label")}
+                          autoComplete="off"
+                          value={s3SecretAccessKey}
+                          onChange={(e) => setS3SecretAccessKey(e.target.value)}
+                        />
+                        <button style={S.eyeBtn} onClick={() => setShowToken(v => !v)}>
+                          {showToken ? <EyeOff size={12} /> : <Eye size={12} />}
+                        </button>
+                      </div>
+                      {p.noteKey && <div style={hintStyle}>{t(p.noteKey)}</div>}
                     </div>
                   )}
                 </div>

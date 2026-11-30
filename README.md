@@ -72,6 +72,7 @@ next version (pausing sync, and sending a tab to another device).
 | **Dropbox** | One-time sign-in | *Next version.* An app folder, `Apps/Konode`, so Konode can't see the rest of your Dropbox. |
 | **GitHub** | Fine-grained token | Point it at a single private repository. |
 | **Gitea / Forgejo** | Access token | *Next version.* A private repository on your own Gitea or Forgejo server. |
+| **S3-compatible** | Access key | *Next version.* A bucket on Amazon S3, MinIO, RustFS, Cloudflare R2, Backblaze B2, Wasabi or any other S3-compatible service, self-hosted endpoints included. |
 | **WebDAV** | Username + password | Presets fill in the address for Nextcloud / ownCloud, pCloud, Koofr, Fastmail, and Nutstore (坚果云), which works from mainland China where Google Drive can't be reached. **WebDAV (other)** takes Synology, kDrive, or any standard WebDAV server. |
 
 ## How Konode compares
@@ -290,8 +291,9 @@ use a dedicated manager like [Bitwarden](https://bitwarden.com),
   device list that says when each device was last active and which browser it is
   ([#10](https://github.com/konabe-studio/konode/issues/10)) · a conflict view that shows what
   differs ([#35](https://github.com/konabe-studio/konode/issues/35)) · Gitea and Forgejo storage
-  ([#32](https://github.com/konabe-studio/konode/issues/32)) · Dropbox storage.
-- **Next**: the reading list ([#77](https://github.com/konabe-studio/konode/issues/77)) · more backends (S3-compatible, then OneDrive) · faster history sync · more languages (Japanese, Estonian, Arabic).
+  ([#32](https://github.com/konabe-studio/konode/issues/32)) · Dropbox storage · S3-compatible
+  storage ([#52](https://github.com/konabe-studio/konode/issues/52)).
+- **Next**: the reading list ([#77](https://github.com/konabe-studio/konode/issues/77)) · more backends (OneDrive) · faster history sync · more languages (Japanese, Estonian, Arabic).
 - **Later**: right-to-left languages · incremental diff for very large bookmark trees ·
   diffs between restore points.
 

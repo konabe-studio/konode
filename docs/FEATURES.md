@@ -127,16 +127,20 @@ Storage**. All your devices use the same one.
 | **Koofr** | Your Koofr email and a Koofr app password. | Koofr users. |
 | **Fastmail** | Your Fastmail address and an app password with Files (WebDAV) access. | Fastmail users. |
 | **Nutstore / 坚果云** | Your Nutstore email and a third-party app password. | Mainland China, where Google Drive cannot be reached. |
+| **S3-compatible** *(next version)* | The server's endpoint (empty for Amazon S3), a bucket you created, and an access key that may list, read, write and delete objects in it. | Amazon S3, or your own MinIO or RustFS, Cloudflare R2, Backblaze B2, Wasabi and the like. Path-style addressing, which self-hosted servers need, is on by default for a custom endpoint. |
 | **WebDAV (other)** | The full `https://` address of the server, a username and a password. | Synology, kDrive or any other WebDAV server. |
 
 **Test connection** checks the details before you save. Konode connects to a WebDAV server
 only over `https://`, or over `http://` to a server on the same computer, because WebDAV sends
 your password with every request. The same goes for a Gitea or Forgejo server, which gets
-your access token with every request.
+your access token with every request, and for an S3 server, which gets your synced data and
+your signed requests. On S3, Test connection lists the bucket and writes, reads back and
+deletes a small file, so it tells a wrong secret, a missing bucket, the wrong region and a
+bot check or login page in front of the server apart.
 
 Konode keeps one file per device and data type in a `Konode` folder (`konode` on GitHub,
-Gitea / Forgejo and WebDAV, `Apps/Konode` on Dropbox). You can look at it, or delete it, with
-your provider's own tools.
+Gitea / Forgejo, WebDAV and S3, where Path prefix can change it, `Apps/Konode` on Dropbox).
+You can look at it, or delete it, with your provider's own tools.
 
 ## End-to-end encryption
 

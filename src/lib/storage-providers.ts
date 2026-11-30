@@ -1,7 +1,7 @@
 // Shared storage-provider (card) model for the storage picker — consumed by BOTH
 // the options page and the onboarding wizard so the two never drift. A "provider"
 // is a card in the picker; several providers map to the same underlying WebDAV
-// backend (the sync engine only knows gdrive/dropbox/webdav/github/gitea). Selecting a card sets
+// backend (the sync engine only knows gdrive/dropbox/webdav/github/gitea/s3). Selecting a card sets
 // `active_backend` and, for WebDAV presets, the server URL — nothing about the sync
 // format changes, so switching a card is not a breaking change.
 
@@ -9,7 +9,7 @@ import type { BackendType } from "@/lib/types";
 import { t } from "@/lib/utils/i18n";
 
 export type ProviderId =
-  | "gdrive" | "dropbox" | "koofr" | "pcloud" | "nextcloud" | "fastmail" | "jianguoyun" | "webdav" | "github" | "gitea";
+  | "gdrive" | "dropbox" | "koofr" | "pcloud" | "nextcloud" | "fastmail" | "jianguoyun" | "webdav" | "github" | "gitea" | "s3";
 
 export interface ProviderDef {
   id: ProviderId;
@@ -24,7 +24,7 @@ export interface ProviderDef {
   hintKey: string;
   fixedUrl?: string;                                       // koofr, fastmail, jianguoyun
   regions?: { id: string; label: string; url: string }[];  // pcloud (EU/US)
-  needsHost?: boolean;                                      // nextcloud/ownCloud, gitea/forgejo
+  needsHost?: boolean;                                      // nextcloud/ownCloud, gitea/forgejo, s3
   /** Set up by signing in to an account in the browser's auth window (`identity.
    *  launchWebAuthFlow`), with no fields to type: Google Drive, Dropbox. Where the browser has
    *  no such window (Firefox for Android) the card is dimmed and says so. */
@@ -40,8 +40,8 @@ export interface ProviderDef {
 // host, so they take a host field (Nextcloud) or a full custom URL (WebDAV) instead.
 // Card order (2026-07): Google Drive leads (most familiar entry point), Dropbox next to it
 // (1.7.0), then the
-// privacy-friendly own-storage options, GitHub, Gitea / Forgejo, and the generic WebDAV
-// catch-all last.
+// privacy-friendly own-storage options, GitHub, Gitea / Forgejo, S3-compatible storage, and
+// the generic WebDAV catch-all last.
 // Simplified Chinese moves Nutstore to the front: see `providerCards()`.
 export const PROVIDERS: ProviderDef[] = [
   {
@@ -121,6 +121,16 @@ export const PROVIDERS: ProviderDef[] = [
     descKey: "provider_gitea_desc",
     hintKey: "provider_gitea_hint",
     noteKey: "provider_gitea_note",
+  },
+  {
+    // Amazon S3 and S3-compatible storage (#52): MinIO, RustFS, Cloudflare R2, Backblaze B2,
+    // Wasabi. Its own backend, see `s3-backend.ts`. `needsHost` because the endpoint is the
+    // user's own server (blank only for Amazon S3), asked for as an optional host permission
+    // at save time like a WebDAV or Gitea server. The name has a word in it to translate.
+    id: "s3", backend: "s3", label: "S3-compatible", labelKey: "provider_s3_label", needsHost: true,
+    descKey: "provider_s3_desc",
+    hintKey: "provider_s3_hint",
+    noteKey: "provider_s3_note",
   },
   {
     id: "webdav", backend: "webdav", label: "WebDAV (other)", labelKey: "provider_webdav_other", custom: true,
@@ -237,6 +247,7 @@ export function providerFromConfig(
   if (backend === "github") return "github";
   if (backend === "gitea") return "gitea";
   if (backend === "dropbox") return "dropbox";
+  if (backend === "s3") return "s3";
   if (backend === "webdav") {
     const url = webdavUrl ?? "";
     if (!url) return "webdav";

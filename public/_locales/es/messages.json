@@ -344,6 +344,51 @@
   "gitea_err_bad_url": {
     "message": "Ingresa la dirección de tu servidor, por ejemplo git.example.com."
   },
+  "provider_s3_label": {
+    "message": "Compatible con S3"
+  },
+  "provider_s3_desc": {
+    "message": "Tus datos sincronizados se almacenan en un bucket de Amazon S3 o de otro servicio compatible con S3, como MinIO, RustFS, Cloudflare R2, Backblaze B2 o Wasabi. Konode accede a él con una clave de acceso."
+  },
+  "provider_s3_hint": {
+    "message": "MinIO, R2, B2, Wasabi"
+  },
+  "provider_s3_note": {
+    "message": "Crea primero el bucket: Konode no lo crea. Da a la clave de acceso permiso para listar, leer, escribir y eliminar objetos en él, y deja Punto de enlace vacío para Amazon S3. Después, permite que Konode acceda a tu servidor cuando el navegador lo pregunte."
+  },
+  "opt_s3_endpoint_label": {
+    "message": "Punto de enlace"
+  },
+  "opt_s3_bucket_label": {
+    "message": "Bucket"
+  },
+  "opt_s3_access_key_label": {
+    "message": "ID de clave de acceso"
+  },
+  "opt_s3_secret_label": {
+    "message": "Clave de acceso secreta"
+  },
+  "opt_s3_prefix_label": {
+    "message": "Prefijo de ruta"
+  },
+  "opt_s3_path_style_label": {
+    "message": "Direccionamiento de estilo de ruta"
+  },
+  "opt_s3_path_style_desc": {
+    "message": "Accede al bucket en servidor/bucket en lugar de bucket.servidor. Los servidores autoalojados como MinIO y RustFS lo necesitan activado; Amazon S3, desactivado."
+  },
+  "s3_err_http": {
+    "message": "Konode no se conecta a un servidor S3 por http://, porque tus datos sincronizados y tus solicitudes firmadas viajarían sin cifrar. Usa una dirección https://. http:// solo funciona con un servidor en este equipo (localhost)."
+  },
+  "s3_err_perms": {
+    "message": "Konode necesita permiso para acceder a tu servidor S3. Concédelo cuando el navegador lo pregunte y luego reintenta."
+  },
+  "s3_err_perms_no_prompt": {
+    "message": "Este navegador no puede mostrar mensajes de solicitud de permisos, por lo que Konode no pudo solicitar acceso a tu servidor S3. Concédelo en la pantalla de permisos de Konode, que se encuentra en la configuración de extensiones de tu navegador, y luego reintenta."
+  },
+  "s3_err_bad_settings": {
+    "message": "Rellena el bucket y las dos claves, y revisa el punto de enlace: una dirección como s3.example.com, o vacío para Amazon S3."
+  },
   "provider_webdav_desc": {
     "message": "Synology, kDrive o cualquier otro servidor WebDAV."
   },

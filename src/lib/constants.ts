@@ -61,6 +61,7 @@ export const BACKEND_LABEL: Record<BackendType, string> = {
   github: "GitHub", // GitHub only — see the provider card note in storage-providers.ts
   gitea: "Gitea / Forgejo",
   dropbox: "Dropbox",
+  s3: "S3",
 };
 
 /**

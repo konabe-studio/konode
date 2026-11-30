@@ -107,6 +107,7 @@ import { menusApi } from "@/lib/sent-tabs-browser";
 import { auditLogText } from "@/lib/utils/audit-text";
 import { isRefusedHttpUrl, isSafeContentUrl, isSecureBackendUrl } from "@/lib/utils/url";
 import { forgeBaseUrl } from "@/lib/backends/gitea-backend";
+import { inferS3Region, s3PathStyle, s3Prefix, s3Target, s3SettingsProblem } from "@/lib/backends/s3-backend";
 import { defaultOtherRootId } from "@/lib/utils/bookmark-roots";
 import { browser, currentStore } from "@/lib/utils/ext";
 import { missingLocally, installOrSearchUrl, storeUrlFor, inferStore, STORE_NAME, type LocalExtLike } from "@/lib/utils/extensions-match";
@@ -746,12 +747,14 @@ export default function OptionsApp() {
     const w = settings.backends.find((b) => b.type === "webdav")?.webdav;
     const g = settings.backends.find((b) => b.type === "github")?.github;
     const ge = settings.backends.find((b) => b.type === "gitea")?.gitea;
+    const s3 = settings.backends.find((b) => b.type === "s3")?.s3;
     const configured =
       ab === "gdrive" ? !!gdriveUser
       : ab === "dropbox" ? !!dropboxUser
       : ab === "webdav" ? !!(w?.url && w?.username && w?.password)
       : ab === "github" ? !!(g?.token && g?.repo)
       : ab === "gitea" ? !!(ge?.url && ge?.token && ge?.repo)
+      : ab === "s3" ? !s3SettingsProblem(s3)
       : false;
     if (configured && settings.enabled_types.length > 0) {
       update({ onboarding_completed: true });
@@ -1064,6 +1067,27 @@ export default function OptionsApp() {
           ? t("gitea_err_bad_url")
           : t("gitea_err_perms");
 
+  // S3: the bucket's origin, which under virtual-hosted addressing has the bucket in the
+  // host. The same rules as Gitea: http refused before the prompt, and the request is the
+  // first thing awaited (`s3Target` is synchronous), so it keeps the click's gesture.
+  const requestS3HostPermission = async (): Promise<PermissionOutcome | "bad-url" | "insecure"> => {
+    const c = getBackend("s3")?.s3;
+    if (isRefusedHttpUrl(c?.endpoint)) return "insecure";
+    const target = s3Target(c);
+    if (!target) return "bad-url";
+    if (!isSecureBackendUrl(target.origin)) return "insecure";
+    return await ensurePermission({ origins: [target.origin + "/*"] });
+  };
+
+  const s3PermissionError = (outcome: PermissionOutcome | "bad-url" | "insecure"): string =>
+    outcome === "insecure"
+      ? t("s3_err_http")
+      : outcome === "cannot-prompt"
+        ? t("s3_err_perms_no_prompt")
+        : outcome === "bad-url"
+          ? t("s3_err_bad_settings")
+          : t("s3_err_perms");
+
   const save = async () => {
     if (!settings) return;
     setSaveError(null);
@@ -1086,6 +1110,13 @@ export default function OptionsApp() {
       const outcome = await requestGiteaHostPermission();
       if (outcome !== "granted") {
         setSaveError(giteaPermissionError(outcome));
+        return;
+      }
+    }
+    if (settings.active_backend === "s3") {
+      const outcome = await requestS3HostPermission();
+      if (outcome !== "granted") {
+        setSaveError(s3PermissionError(outcome));
         return;
       }
     }
@@ -1177,6 +1208,13 @@ export default function OptionsApp() {
       const outcome = await requestGiteaHostPermission();
       if (outcome !== "granted") {
         setTestStatus({ ok: false, message: giteaPermissionError(outcome) });
+        return;
+      }
+    }
+    if (settings.active_backend === "s3") {
+      const outcome = await requestS3HostPermission();
+      if (outcome !== "granted") {
+        setTestStatus({ ok: false, message: s3PermissionError(outcome) });
         return;
       }
     }
@@ -1510,6 +1548,7 @@ export default function OptionsApp() {
     if (ab === "webdav") { const w = getBackend("webdav")?.webdav; return !!(w?.url && w?.username && w?.password); }
     if (ab === "github") { const g = getBackend("github")?.github; return !!(g?.token && g?.repo); }
     if (ab === "gitea") { const g = getBackend("gitea")?.gitea; return !!(g?.url && g?.token && g?.repo); }
+    if (ab === "s3") return !s3SettingsProblem(getBackend("s3")?.s3);
     return false;
   })();
   const setupComplete = activeBackendConfigured && settings.enabled_types.length > 0;
@@ -1950,6 +1989,103 @@ export default function OptionsApp() {
                                 <ExternalLink size={12} /> {t("gitea_token_link")}
                               </a>
                             )}
+                          </div>
+                        );
+                      })()}
+
+                      {/* ── S3 and S3-compatible storage (#52): the endpoint (empty for Amazon
+                          S3), the bucket, the keys, and where in the bucket. Region and
+                          path-style addressing default from the endpoint, so a self-hosted
+                          MinIO or RustFS needs neither touched. ── */}
+                      {isActive && p.backend === "s3" && (() => {
+                        const c = getBackend("s3")?.s3;
+                        const setS = (patch: Partial<NonNullable<BackendConfig["s3"]>>) =>
+                          updateBackend("s3", { s3: { ...getBackend("s3")?.s3, ...patch } });
+                        const target = s3Target(c);
+                        const refused = isRefusedHttpUrl(c?.endpoint);
+                        const prefix = s3Prefix(c);
+                        return (
+                          <div className="backend-config" onClick={(e) => e.stopPropagation()}>
+                            <div className="field-group">
+                              <label className="field-label">{t("opt_s3_endpoint_label")}</label>
+                              <input
+                                className="field-input mono"
+                                value={c?.endpoint ?? ""}
+                                onChange={(e) => setS({ endpoint: e.target.value })}
+                                placeholder="s3.example.com" /* an example host, the same in every language */
+                                spellCheck={false}
+                              />
+                            </div>
+                            {refused && (
+                              <div className="error-row"><AlertTriangle size={12} /> {t("s3_err_http")}</div>
+                            )}
+                            <div className="field-row-2">
+                              <div className="field-group" style={{ flex: 2 }}>
+                                <label className="field-label">{t("opt_s3_bucket_label")}</label>
+                                <input
+                                  className="field-input mono"
+                                  value={c?.bucket ?? ""}
+                                  onChange={(e) => setS({ bucket: e.target.value })}
+                                  placeholder="konode-sync"
+                                  spellCheck={false}
+                                />
+                              </div>
+                              <div className="field-group" style={{ flex: 1 }}>
+                                <label className="field-label">{t("opt_region_label")} <span className="optional">{t("opt_optional")}</span></label>
+                                <input
+                                  className="field-input mono"
+                                  value={c?.region ?? ""}
+                                  onChange={(e) => setS({ region: e.target.value })}
+                                  placeholder={inferS3Region(c?.endpoint)} /* what an empty field means */
+                                  spellCheck={false}
+                                />
+                              </div>
+                            </div>
+                            <div className="field-group">
+                              <label className="field-label">{t("opt_s3_access_key_label")}</label>
+                              <input
+                                className="field-input mono"
+                                value={c?.accessKeyId ?? ""}
+                                onChange={(e) => setS({ accessKeyId: e.target.value })}
+                                autoComplete="off"
+                                spellCheck={false}
+                              />
+                            </div>
+                            <div className="field-group">
+                              <label className="field-label">{t("opt_s3_secret_label")}</label>
+                              <SecretField
+                                value={c?.secretAccessKey ?? ""}
+                                placeholder="••••••••"
+                                sensitive
+                                onChange={(v) => setS({ secretAccessKey: v })}
+                              />
+                            </div>
+                            <div className="field-group">
+                              <label className="field-label">{t("opt_s3_prefix_label")}</label>
+                              <input
+                                className="field-input mono"
+                                value={c?.prefix ?? "konode"}
+                                onChange={(e) => setS({ prefix: e.target.value })}
+                                placeholder="konode"
+                                spellCheck={false}
+                              />
+                            </div>
+                            <div className="field-switch">
+                              <div>
+                                <div className="row-label">{t("opt_s3_path_style_label")}</div>
+                                <div className="row-desc">{t("opt_s3_path_style_desc")}</div>
+                              </div>
+                              <label className="toggle-wrap">
+                                <input type="checkbox" className="toggle-input"
+                                  checked={s3PathStyle(c)}
+                                  onChange={(e) => setS({ pathStyle: e.target.checked })} />
+                                <span className="toggle-track"><span className="toggle-thumb" /></span>
+                              </label>
+                            </div>
+                            <InfoHint>
+                              {target && !refused ? <>{syncingTo(`${target.bucketUrl}/${prefix ? `${prefix}/` : ""}`)} </> : null}
+                              {p.noteKey ? t(p.noteKey) : null}
+                            </InfoHint>
                           </div>
                         );
                       })()}
@@ -3144,6 +3280,9 @@ const STYLES = `
   .field-group { margin-top: var(--sp-ms); }
   .field-label { display: block; font-size: var(--fs-xs); color: var(--text-secondary); margin-bottom: var(--sp-2xs); }
   .field-label .optional { opacity: .7; }
+  /* A switch among a storage card's fields (S3's path-style addressing): the label and its
+     description on the left, the toggle on the right, like a settings row without its frame. */
+  .field-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-lg); margin-top: var(--sp-ms); }
   .field-input { width: 100%; padding: var(--sp-sm) var(--sp-md); background: var(--bg-input); border: 1px solid var(--border-input); border-radius: var(--r-md); font-family: var(--font); font-size: var(--fs-sm); color: var(--text-primary); outline: none; transition: border-color .15s, box-shadow .15s; }
   .field-input.mono { font-family: var(--font-mono); font-size: var(--fs-xs); }
   .field-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(18,183,106,.18); }

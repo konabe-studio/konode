@@ -5,6 +5,24 @@ All notable changes to Konode. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+
+- **S3-compatible storage (#52).** A new **S3-compatible** card, in setup and under Settings →
+  Storage, syncs to a bucket on Amazon S3 or any service that speaks its API: MinIO, RustFS,
+  Cloudflare R2, Backblaze B2, Wasabi and others. Enter the server's endpoint (leave it empty
+  for Amazon S3), the bucket, and an access key that may list, read, write and delete objects
+  in it. Konode keeps its files in a `konode/` folder in the bucket (**Path prefix** changes
+  that) and does not create the bucket for you. **Path-style addressing**, which self-hosted
+  servers need, is on by default for a custom endpoint and off for Amazon S3. The region
+  follows the endpoint where its address names one (R2, B2, Wasabi, Amazon). Konode asks your
+  browser for permission to reach the server when you save, and connects only over `https://`
+  (or `http://` to a server on the same computer). **Test connection** lists the bucket, then
+  writes, reads back and deletes a small file, and says in plain words what failed: a wrong
+  secret, a bucket that is not there, the wrong region, or a bot check or login page standing
+  in front of the server. A device whose clock is more than 15 minutes off signs with the
+  server's time instead of being refused. A file whose ETag has not changed is not downloaded
+  again, as on the other backends.
+
 ### Fixed
 
 - **A bookmark you deleted could come back.** If another device was copying it from this one

@@ -356,6 +356,51 @@
   "gitea_err_bad_url": {
     "message": "Add meg a szervered címét, például: git.example.com."
   },
+  "provider_s3_label": {
+    "message": "S3-kompatibilis"
+  },
+  "provider_s3_desc": {
+    "message": "A szinkronizált adatok egy bucketben tárolódnak az Amazon S3-on vagy más S3-kompatibilis szolgáltatásnál, például a MinIO, a RustFS, a Cloudflare R2, a Backblaze B2 vagy a Wasabi esetében. A Konode hozzáférési kulccsal éri el."
+  },
+  "provider_s3_hint": {
+    "message": "MinIO, R2, B2, Wasabi"
+  },
+  "provider_s3_note": {
+    "message": "Előbb hozd létre a bucketet, mert a Konode nem hoz létre. Adj a hozzáférési kulcsnak jogot arra, hogy benne objektumokat listázzon, olvasson, írjon és töröljön, Amazon S3 esetén pedig hagyd üresen a Végpont mezőt. Utána engedélyezd, hogy a Konode elérje a szerveredet, amikor a böngésző rákérdez."
+  },
+  "opt_s3_endpoint_label": {
+    "message": "Végpont"
+  },
+  "opt_s3_bucket_label": {
+    "message": "Bucket"
+  },
+  "opt_s3_access_key_label": {
+    "message": "Hozzáférési kulcs azonosítója"
+  },
+  "opt_s3_secret_label": {
+    "message": "Titkos hozzáférési kulcs"
+  },
+  "opt_s3_prefix_label": {
+    "message": "Útvonal-előtag"
+  },
+  "opt_s3_path_style_label": {
+    "message": "Útvonal-alapú címzés"
+  },
+  "opt_s3_path_style_desc": {
+    "message": "A bucketet a szerver/bucket címen éri el a bucket.szerver helyett. A saját üzemeltetésű szervereknél, például a MinIO-nál és a RustFS-nél bekapcsolva kell lennie, az Amazon S3-nál kikapcsolva."
+  },
+  "s3_err_http": {
+    "message": "A Konode nem kapcsolódik S3-szerverhez http:// címen, mert a szinkronizált adataid és az aláírt kéréseid titkosítatlanul utaznának. Használj https:// címet. A http:// csak ezen a gépen futó szerverhez (localhost) működik."
+  },
+  "s3_err_perms": {
+    "message": "A Konode-nak engedély kell az S3-szervered eléréséhez. Engedélyezd, amikor a böngésző rákérdez, majd próbáld újra."
+  },
+  "s3_err_perms_no_prompt": {
+    "message": "Ez a böngésző nem tud engedélykérő ablakot megjeleníteni, ezért a Konode nem tudott hozzáférést kérni az S3-szerveredhez. Engedélyezd a hozzáférést a Konode bővítménybeállításainál a böngésződben, majd próbáld meg újra."
+  },
+  "s3_err_bad_settings": {
+    "message": "Töltsd ki a bucketet és mindkét kulcsot, és ellenőrizd a végpontot: egy cím, például s3.example.com, vagy Amazon S3 esetén üres."
+  },
   "provider_webdav_desc": {
     "message": "Synology, kDrive vagy bármelyik más WebDAV szerver."
   },

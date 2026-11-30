@@ -356,6 +356,51 @@
   "gitea_err_bad_url": {
     "message": "請輸入你的伺服器位址，例如 git.example.com。"
   },
+  "provider_s3_label": {
+    "message": "S3 相容儲存空間"
+  },
+  "provider_s3_desc": {
+    "message": "你的同步資料放在 Amazon S3 或其他 S3 相容服務（例如 MinIO、RustFS、Cloudflare R2、Backblaze B2 或 Wasabi）的儲存貯體裡，Konode 透過存取金鑰存取它。"
+  },
+  "provider_s3_hint": {
+    "message": "MinIO, R2, B2, Wasabi"
+  },
+  "provider_s3_note": {
+    "message": "請先建立儲存貯體：Konode 不會自動建立。給存取金鑰在其中列出、讀取、寫入和刪除物件的權限；使用 Amazon S3 時請把「端點」留空。接著在瀏覽器詢問時，允許 Konode 連到你的伺服器。"
+  },
+  "opt_s3_endpoint_label": {
+    "message": "端點"
+  },
+  "opt_s3_bucket_label": {
+    "message": "儲存貯體"
+  },
+  "opt_s3_access_key_label": {
+    "message": "存取金鑰 ID"
+  },
+  "opt_s3_secret_label": {
+    "message": "私密存取金鑰"
+  },
+  "opt_s3_prefix_label": {
+    "message": "路徑前綴"
+  },
+  "opt_s3_path_style_label": {
+    "message": "路徑樣式存取"
+  },
+  "opt_s3_path_style_desc": {
+    "message": "以 伺服器/儲存貯體 而不是 儲存貯體.伺服器 的形式連到儲存貯體。MinIO、RustFS 等自架伺服器需要開啟，Amazon S3 需要關閉。"
+  },
+  "s3_err_http": {
+    "message": "Konode 不會透過 http:// 連線到 S3 伺服器，因為你的同步資料和簽署過的請求都會以未加密的方式傳送。請改用 https:// 網址。http:// 只適用於這台電腦上的伺服器（localhost）。"
+  },
+  "s3_err_perms": {
+    "message": "Konode 需要連到你 S3 伺服器的權限。請在瀏覽器詢問時允許，然後再試一次。"
+  },
+  "s3_err_perms_no_prompt": {
+    "message": "這個瀏覽器沒辦法顯示權限提示，所以 Konode 無法請求連到你 S3 伺服器的存取權。請到瀏覽器擴充功能設定裡 Konode 的權限頁面授予，然後再試一次。"
+  },
+  "s3_err_bad_settings": {
+    "message": "請填寫儲存貯體和兩組金鑰，並檢查端點：應為 s3.example.com 這類網址，使用 Amazon S3 時留空。"
+  },
   "provider_webdav_desc": {
     "message": "Synology、kDrive，或任何其他 WebDAV 伺服器。"
   },
