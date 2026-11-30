@@ -3,7 +3,7 @@ import type { RootKind } from "@/lib/utils/bookmark-roots";
 // ─── Core Types ────────────────────────────────────────────────────────────
 
 export type DataType = "bookmarks" | "history" | "sessions" | "extensions";
-export type BackendType = "gdrive" | "webdav" | "github" | "gitea" | "dropbox";
+export type BackendType = "gdrive" | "webdav" | "github" | "gitea" | "dropbox" | "s3";
 export type SyncStatus = "idle" | "syncing" | "success" | "error" | "conflict";
 export type ConflictStrategy = "lww" | "prefer-local" | "prefer-remote" | "manual";
 
@@ -400,6 +400,20 @@ export interface BackendConfig {
   // re-uploads into it instead of trusting checksums recorded for the old one.
   dropbox?: {
     account?: string;
+  };
+  // S3 and S3-compatible storage (#52): Amazon S3, MinIO, RustFS, Cloudflare R2, Backblaze
+  // B2, Wasabi. Signed with SigV4 (`s3-sigv4.ts`); see `s3-backend.ts` for how an endpoint,
+  // the bucket and path-style addressing become a URL.
+  s3?: {
+    endpoint?: string; // e.g. "https://s3.example.com"; empty means Amazon S3 in `region`
+    region?: string; // empty means the one the endpoint implies, else "us-east-1"
+    bucket?: string;
+    prefix?: string; // the folder in the bucket, default "konode"; "" is the bucket's root
+    accessKeyId?: string;
+    secretAccessKey?: string;
+    // host/bucket rather than bucket.host. Unset means on for a custom endpoint and off for
+    // Amazon S3, which is what each expects.
+    pathStyle?: boolean;
   };
 }
 
