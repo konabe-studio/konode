@@ -14,7 +14,13 @@ through the same browser window as Google Drive, and a Gitea or Forgejo server n
 permission for its address the way a WebDAV server does, so those two columns are the best
 guide until they get their own.
 
-Last updated: 2026-11-27 · Konode version: 1.6.0, unless a note says otherwise
+S3-compatible storage (Amazon S3, MinIO, Cloudflare R2, Backblaze B2, Wasabi and others) comes
+in the next version and has no column either. Like a WebDAV server, it needs a permission for
+the bucket's address. So far it is tested here on Firefox and on Chromium against a local S3
+server (2026-11-30): bookmarks, history and open tabs both ways, a deletion, end-to-end
+encryption, and Test connection.
+
+Last updated: 2026-11-30 · Konode version: 1.6.0, unless a note says otherwise
 
 ## Legend
 
@@ -114,7 +120,7 @@ Tested here, Thorium 156 with Konode 1.6.0, 2026-11-23: against a Chromium devic
 
 **Install from:** Firefox Add-ons
 
-Tested here. QA pass, Firefox 159, 2026-11-09 (WebDAV). Drive: three-device group, 1.2.0. History keeps each page's original visit date
+Tested here. QA pass, Firefox 159, 2026-11-09 (WebDAV). Drive: three-device group, 1.2.0. History keeps each page's original visit date. S3-compatible storage (next version): Firefox 161 against a Chromium device on a local S3 server, 2026-11-30, every check passed
 
 #### Waterfox
 
@@ -297,7 +303,8 @@ Field test against Brave on one WebDAV folder with end-to-end encryption, 2026-0
 
 1. Install from the store, or sideload the CRX or the unpacked build.
 2. Setup opens on first run, or the popup offers to finish it.
-3. Connect each storage provider: Google Drive, Dropbox, GitHub, Gitea or Forgejo, WebDAV.
+3. Connect each storage provider: Google Drive, Dropbox, GitHub, Gitea or Forgejo, WebDAV,
+   S3-compatible.
 4. Push: bookmarks, open tabs, history and the extension list reach the storage.
 5. Pull: data from another device appears in the right place (bookmarks bar, other
    bookmarks, mobile bookmarks).
