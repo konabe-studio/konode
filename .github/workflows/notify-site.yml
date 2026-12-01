@@ -8,10 +8,15 @@
 #
 # The site repo decides what to do about it. All this does is knock.
 #
-# Needs SITE_DISPATCH_TOKEN: a fine-grained PAT owned by the account that owns
-# benstone326/konode-site, scoped to that one repository, with Contents: read and
-# write — which is what POST /repos/{owner}/{repo}/dispatches requires, and the
-# narrowest permission GitHub offers for it.
+# Needs SITE_DISPATCH_TOKEN: a fine-grained PAT whose resource owner is the
+# konabe-studio organization, scoped to konabe-studio/konode-site alone, with
+# Contents: read and write. That is what POST /repos/{owner}/{repo}/dispatches
+# requires, and the narrowest permission GitHub offers for it.
+#
+# The owner matters. The site moved from benstone326 to konabe-studio on 2026-11-19,
+# and the token made for benstone326/konode-site answered 403 from that day on: a PAT
+# owned by a user cannot reach a repository an organization owns, not even the same
+# repository after a transfer.
 #
 # When that token expires, this job fails and mails you. The site's own daily cron
 # keeps working meanwhile, so an expired token costs a day of latency, not the check.
@@ -41,6 +46,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
         run: |
-          gh api repos/benstone326/konode-site/dispatches \
+          gh api repos/konabe-studio/konode-site/dispatches \
             --method POST \
             -f event_type=upstream-docs-changed
