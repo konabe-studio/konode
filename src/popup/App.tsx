@@ -595,11 +595,11 @@ export default function PopupApp() {
       {/* ── First-run setup ── */}
       {showSetupCard && (
         <div className="mt-3 rounded-box border border-sk-hairline bg-sk-raised px-3 py-3">
-          <p className="text-[13px] font-medium text-sk-text">{t("popup_setup_title")}</p>
+          <p className="text-[14px] font-medium text-sk-text">{t("popup_setup_title")}</p>
           <p className="mt-1 text-[12px] text-sk-muted">{t("popup_setup_body")}</p>
           <button
             onClick={openOnboarding}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-box bg-sk-signal-solid px-3 py-2 text-[13px] font-medium text-sk-on-signal transition-opacity hover:opacity-90 active:scale-[0.99]"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-box bg-sk-signal-solid px-3 py-2 text-[12px] font-medium text-sk-on-signal transition-opacity hover:opacity-90 active:scale-[0.99]"
           >
             {t("popup_setup_cta")}
             <ChevronRight size={14} />
