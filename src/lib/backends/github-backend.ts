@@ -255,7 +255,7 @@ export class GitHubBackend implements IBackend {
   private async isRepoEmpty(repo: { empty?: boolean; default_branch?: string | null }): Promise<boolean> {
     const known = emptyFromMetadata(repo);
     if (known !== null) return known;
-    const res = await fetch(`${this.api}/repos/${this.repoSlug}/branches?per_page=1`, {
+    const res = await timedFetch(`${this.api}/repos/${this.repoSlug}/branches?per_page=1`, {
       headers: this.headers(),
       // GitHub sends `Cache-Control: max-age=60` here as on contents reads. A cached `[]`
       // from just before the first commit would have the next sync make it a second time,
