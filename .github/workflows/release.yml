@@ -92,7 +92,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
         run: |
-          gh api repos/benstone326/konode-site/dispatches \
+          gh api repos/konabe-studio/konode-site/dispatches \
             --method POST \
             -f event_type=upstream-docs-changed
 
