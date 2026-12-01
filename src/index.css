@@ -74,6 +74,9 @@
   --sk-muted: #5b6470;
   --sk-subtle: #8a929e;
   --sk-signal: #12b76a;
+  /* A green button holds white text, which needs the deeper green: on --sk-signal it is
+     about 2.6:1, on this one 4.8:1. The same pair Settings uses (--accent-solid). */
+  --sk-signal-solid: #0b8348;
   --sk-on-signal: #ffffff;
   --sk-warn: #b7791f;
   --sk-danger: #dc2626;
@@ -90,6 +93,7 @@
     --sk-muted: #97a0ad;
     --sk-subtle: #6b7480;
     --sk-signal: #34d399;
+    --sk-signal-solid: #34d399;
     --sk-on-signal: #0f1216;
     --sk-warn: #f5a524;
     --sk-danger: #f87171;
