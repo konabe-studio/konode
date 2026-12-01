@@ -42,6 +42,7 @@ export default {
           muted: "var(--sk-muted)",
           subtle: "var(--sk-subtle)",
           signal: "var(--sk-signal)",
+          "signal-solid": "var(--sk-signal-solid)",
           "on-signal": "var(--sk-on-signal)",
           warn: "var(--sk-warn)",
           danger: "var(--sk-danger)",

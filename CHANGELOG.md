@@ -36,6 +36,10 @@ All notable changes to Konode. Format loosely follows
   set up at the first sync, and the first sync makes its first commit on the branch you set.
   A branch name that is really missing from a repository with commits is still reported as
   before.
+- **The popup's green buttons are easier to read.** **Sync now** and the setup card's button
+  put white text on a light green that was too faint for it in the light theme. They now
+  use the deeper green the Settings page already uses for its buttons. The dark theme is
+  unchanged.
 
 ## [1.7.0] - 2026-11-27
 

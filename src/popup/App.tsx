@@ -599,7 +599,7 @@ export default function PopupApp() {
           <p className="mt-1 text-[12px] text-sk-muted">{t("popup_setup_body")}</p>
           <button
             onClick={openOnboarding}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-box bg-sk-signal px-3 py-2 text-[13px] font-medium text-sk-on-signal transition-opacity hover:opacity-90 active:scale-[0.99]"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-box bg-sk-signal-solid px-3 py-2 text-[13px] font-medium text-sk-on-signal transition-opacity hover:opacity-90 active:scale-[0.99]"
           >
             {t("popup_setup_cta")}
             <ChevronRight size={14} />
@@ -747,7 +747,7 @@ export default function PopupApp() {
         disabled={isSyncing || !hasBackend}
         className={`mt-4 flex h-11 w-full select-none items-center justify-center gap-2 rounded-box text-sm font-medium transition-colors ${
           hasBackend
-            ? "bg-sk-signal text-sk-on-signal hover:opacity-90 active:scale-[0.99]"
+            ? "bg-sk-signal-solid text-sk-on-signal hover:opacity-90 active:scale-[0.99]"
             : "cursor-not-allowed bg-sk-raised text-sk-subtle"
         } disabled:opacity-60`}
       >
