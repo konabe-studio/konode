@@ -23,15 +23,20 @@ export function normalizeRepoSlug(input: string | undefined): string {
 }
 
 /**
- * Is this repository empty, so the first write has to create its branch?
+ * What a repository's own metadata says about whether it is empty: `true` empty, `false`
+ * not, `null` when it doesn't say and only the branch list can (`isRepoEmpty`).
  *
- * GitHub leaves `default_branch` out of an empty repository. Gitea and Forgejo name one
- * anyway (the instance's default, `main` unless configured) and say `empty: true`
- * instead, so asking only for the branch would read every new Gitea repository as
- * initialized.
+ * Gitea and Forgejo say so in `empty`. GitHub has no such field, and it names a default
+ * branch for an empty repository too: a repository created without a README reports
+ * `default_branch: "main"` while `GET /branches/main` is a 404 and the branch list is `[]`
+ * (seen on real empty repositories on 2026-11-23). Reading a named default branch as "has
+ * commits" took every new GitHub repository for an initialized one, so nothing created its
+ * branch. A repository with no default branch at all still counts as empty.
  */
-export function isEmptyRepo(repo: { empty?: boolean; default_branch?: string | null }): boolean {
-  return repo.empty === true || !repo.default_branch;
+export function emptyFromMetadata(repo: { empty?: boolean; default_branch?: string | null }): boolean | null {
+  if (repo.empty === true || !repo.default_branch) return true;
+  if (repo.empty === false) return false;
+  return null;
 }
 
 /** The settings a git forge backend reads: GitHub's block, or Gitea's minus its `url`. */
@@ -210,7 +215,7 @@ export class GitHubBackend implements IBackend {
     }
 
     // If repo is empty (no commits), initialize it
-    if (isEmptyRepo(repoData)) {
+    if (await this.isRepoEmpty(repoData)) {
       const initRes = await this.writeFile("README.md", {
         message: "chore: initialize Konode sync repository",
         content: btoa("# Konode Sync\n\nThis repository is used by the Konode browser extension to sync browser data.\n"),
@@ -234,6 +239,32 @@ export class GitHubBackend implements IBackend {
     }
 
     this.repoInitialized = true;
+  }
+
+  /**
+   * Is the repository empty, so the first write has to create its branch? Gitea's metadata
+   * says so (`emptyFromMetadata`); on GitHub only the branch list can, and it is `[]`
+   * exactly until the first commit.
+   *
+   * Asking the list, not the configured branch, keeps a typo in the branch name apart from
+   * an empty repository: a repository with commits on another branch is not empty, and
+   * making a README there would not help. The list is a plain 200, where the other ways to
+   * ask are an error to interpret: `GET /commits` answers 409 "Git Repository is empty",
+   * and the contents API a 404 that differs from "no such file" only in its message.
+   */
+  private async isRepoEmpty(repo: { empty?: boolean; default_branch?: string | null }): Promise<boolean> {
+    const known = emptyFromMetadata(repo);
+    if (known !== null) return known;
+    const res = await timedFetch(`${this.api}/repos/${this.repoSlug}/branches?per_page=1`, {
+      headers: this.headers(),
+      // GitHub sends `Cache-Control: max-age=60` here as on contents reads. A cached `[]`
+      // from just before the first commit would have the next sync make it a second time,
+      // which fails: the README is there by then.
+      cache: "no-store",
+    });
+    if (!res.ok) throw new HttpError(res.status, `Branch check failed (HTTP ${res.status})`);
+    const branches: unknown = await res.json();
+    return Array.isArray(branches) && branches.length === 0;
   }
 
   private async getFileSHA(path: string, branch: string): Promise<string | null> {
@@ -417,12 +448,15 @@ export class GitHubBackend implements IBackend {
           message: `'${repo.full_name}' is a public repository. Your synced data would be visible to everyone. Use a private repo.`,
         };
       }
-      const isEmpty = isEmptyRepo(repo);
+      let isEmpty = emptyFromMetadata(repo) === true;
 
       // Verify the BRANCH as well. A typo here passed this test and then 404'd on every
       // upload — and 404 isn't retried, so the sync failed permanently while the test
-      // still said everything was fine. Skipped for an empty repo: it has no branches
-      // yet, the first upload creates one.
+      // still said everything was fine. A missing branch is a typo only in a repository
+      // that has commits, though. An empty one has no branches yet and the first upload
+      // creates the configured one, and GitHub names a default branch even then, so the
+      // test used to fail a brand-new repository with "Branch 'main' doesn't exist in it.
+      // Its default branch is 'main'."
       if (!isEmpty) {
         const branch = this.branch;
         const brRes = await timedFetch(
@@ -430,12 +464,16 @@ export class GitHubBackend implements IBackend {
           { headers: this.headers() }
         );
         if (brRes.status === 404) {
-          return {
-            ok: false,
-            message: `Branch '${branch}' doesn't exist in ${repo.full_name}. Its default branch is '${repo.default_branch}'.`,
-          };
+          isEmpty = await this.isRepoEmpty(repo);
+          if (!isEmpty) {
+            return {
+              ok: false,
+              message: `Branch '${branch}' doesn't exist in ${repo.full_name}. Its default branch is '${repo.default_branch}'.`,
+            };
+          }
+        } else if (!brRes.ok) {
+          return { ok: false, message: `Branch check failed (HTTP ${brRes.status})` };
         }
-        if (!brRes.ok) return { ok: false, message: `Branch check failed (HTTP ${brRes.status})` };
       }
 
       return {

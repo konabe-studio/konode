@@ -18,8 +18,8 @@ import { GitHubBackend, type ForgeSettings } from "./github-backend";
  *   without `sha`, older releases required it, so a create always goes out as POST.
  * - A stale `sha`, or a create of a file that appeared meanwhile, answers 422, not
  *   GitHub's 409, and is retried the same way.
- * - An empty repository still names a default branch and says `empty: true`
- *   (`isEmptyRepo`).
+ * - An empty repository names a default branch, as on GitHub, but also says `empty: true`
+ *   (`emptyFromMetadata`), so Gitea needs no branch list to tell.
  * - The directory listing carries the git blob `sha` of every entry and is not paginated,
  *   so the #96 change marker works unchanged.
  * - CORS is off by default, so the extension reaches the instance through a host

@@ -29,6 +29,13 @@ All notable changes to Konode. Format loosely follows
   at about the moment you deleted it, the copy counted as newer than your deletion: the
   bookmark returned here and stayed on the other device. A copy now counts from when the
   bookmark was first added, so your deletion wins on both.
+- **A brand-new, empty GitHub repository works as it is.** **Test connection** failed on a
+  private repository created on GitHub without a README, with "Branch 'main' doesn't exist
+  in owner/repo. Its default branch is 'main'." Until now the way around it was to add a
+  README on github.com. Konode now recognizes an empty repository: the test says it will be
+  set up at the first sync, and the first sync makes its first commit on the branch you set.
+  A branch name that is really missing from a repository with commits is still reported as
+  before.
 
 ## [1.7.0] - 2026-11-27
 
