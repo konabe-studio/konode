@@ -192,6 +192,27 @@ describe("pinned tabs in a restore", () => {
     expect(wins[0].urls).toEqual(["https://a.com/", "https://b.com/"]);
   });
 
+  // Helium 0.22.2+ keeps a copy of every pin in each window, so a two-window Helium device
+  // publishes each pin twice (measured on 0.22.5, internal/qa-harness/runs/helium-pins.mjs).
+  it("opens a pin a session lists once per window only once (#132)", async () => {
+    await chrome.storage.local.set({ [KEYS.SETTINGS]: { restore_pinned_tabs: true } });
+    await importSession({
+      ...mixed(),
+      tabs: [
+        { url: "https://mail.example/inbox/123", pinned: true },
+        { url: "https://a.com/", pinned: false },
+        { url: "https://mail.example/inbox/123", pinned: true },
+        { url: "https://b.com/", pinned: false },
+      ],
+    });
+    const tabs = await chrome.tabs.query({});
+    expect(tabs.map((t) => [t.url, t.pinned])).toEqual([
+      ["https://mail.example/inbox/123", true],
+      ["https://a.com/", false],
+      ["https://b.com/", false],
+    ]);
+  });
+
   it("opens nothing for a session that holds only pinned tabs", async () => {
     await importSession({ ...mixed(), tabs: [{ url: "https://mail.example/", pinned: true }] });
     expect(await chrome.tabs.query({})).toEqual([]);

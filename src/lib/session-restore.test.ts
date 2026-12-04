@@ -40,6 +40,27 @@ describe("restorableTabs", () => {
     expect(restorableTabs(session, true)).toEqual(session);
   });
 
+  it("keeps the first of each pinned page, as Helium lists a pin once per window (#132)", () => {
+    const helium = [
+      { url: "https://mail.example/", pinned: true },
+      { url: "https://cal.example/", pinned: true },
+      { url: "https://a.com/", pinned: false },
+      { url: "https://mail.example", pinned: true }, // the same page, canonically
+      { url: "https://cal.example/", pinned: true },
+      { url: "https://b.com/", pinned: false },
+    ];
+    expect(restorableTabs(helium, true)).toEqual([helium[0], helium[1], helium[2], helium[5]]);
+  });
+
+  it("leaves repeated unpinned tabs alone, and a pinned page that is also open unpinned", () => {
+    const own = [
+      { url: "https://a.com/", pinned: false },
+      { url: "https://a.com/", pinned: false },
+      { url: "https://a.com/", pinned: true },
+    ];
+    expect(restorableTabs(own, true)).toEqual(own);
+  });
+
   it("is what tabsToRestore counts from, so the popup's number is the number that opens", () => {
     expect(tabsToRestore(restorableTabs(session, false), ["https://a.com/"])).toEqual([session[2]]);
   });
