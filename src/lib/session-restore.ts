@@ -107,7 +107,22 @@ export function tabsToRestore<T extends { url?: string }>(tabs: T[], openUrls: A
  * tabs, mail or a calendar, whose addresses drift as they are used, so they rarely match what
  * is pinned here already and a restore opened them again beside it. Applied before
  * `tabsToRestore` by both the popup and importSession, so the count stays the number that opens.
+ *
+ * With pinned tabs wanted, each pinned page is kept once, the first time the session lists it
+ * (#132). Helium 0.22.2 and later keep a copy of every pin in each window, each a real pinned
+ * tab, so a Helium device with three windows lists every pin three times, and a restore opened
+ * all three into the one window it fills. A second pinned copy of a page in one window is never
+ * what anyone wants, on any browser. Unpinned tabs are left as they are: two of the same page
+ * there are the user's own.
  */
-export function restorableTabs<T extends { pinned?: boolean }>(tabs: T[], restorePinned: boolean): T[] {
-  return restorePinned ? tabs : tabs.filter((t) => !t.pinned);
+export function restorableTabs<T extends { url?: string; pinned?: boolean }>(tabs: T[], restorePinned: boolean): T[] {
+  if (!restorePinned) return tabs.filter((t) => !t.pinned);
+  const pins = new Set<string>();
+  return tabs.filter((t) => {
+    if (!t.pinned) return true;
+    const key = t.url ? canonicalUrlKey(t.url) : "";
+    if (pins.has(key)) return false;
+    pins.add(key);
+    return true;
+  });
 }

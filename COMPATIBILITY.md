@@ -72,7 +72,7 @@ Tested here. QA pass, Brave 157, 2026-11-09 (WebDAV). Drive: three-device group 
 
 **Install from:** Chrome Web Store
 
-Tested here. QA pass, Helium 0.21.1.1, 2026-11-09 (WebDAV) and 2026-09-29 (Drive)
+Tested here. QA pass, Helium 0.21.1.1, 2026-11-09 (WebDAV) and 2026-09-29 (Drive). Pinned tabs tested on Helium 0.22.5, 2026-12-04 (WebDAV): Helium 0.22.2 and later keep every pinned tab in each window, and each one is shared with its address, after a restart too. With **Restore pinned tabs** on, Konode 1.7.0 opens such a pin once per window of the Helium device; the release after 1.7.0 opens it once (#132)
 
 #### Microsoft Edge
 

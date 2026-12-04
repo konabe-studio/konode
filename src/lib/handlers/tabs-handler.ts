@@ -135,9 +135,13 @@ export async function importSession(session: SyncSession): Promise<void> {
   // Pinned tabs stay out unless the user asked for them in Settings (see lib/session-restore).
   // Filtered here, before anything is counted or opened, so the single-window path below
   // skips them too, and the popup applies the same filter to the number it shows.
-  const safe = restorableTabs(web, await getRestorePinnedTabs());
+  const restorePinned = await getRestorePinnedTabs();
+  const safe = restorableTabs(web, restorePinned);
   if (safe.length < web.length) {
-    logger.event("importSession", `Leaving out ${web.length - safe.length} pinned tab(s), as set in Settings`);
+    const n = web.length - safe.length;
+    logger.event("importSession", restorePinned
+      ? `Leaving out ${n} repeated pinned tab(s): the session lists the same pinned page more than once`
+      : `Leaving out ${n} pinned tab(s), as set in Settings`);
   }
   // Only what is not open here yet, so a second restore of a session that has grown opens
   // the new tabs instead of every tab again (see lib/session-restore).

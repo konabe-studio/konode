@@ -40,6 +40,11 @@ All notable changes to Konode. Format loosely follows
   put white text on a light green that was too faint for it in the light theme. They now
   use the deeper green the Settings page already uses for its buttons. The dark theme is
   unchanged.
+- **A pinned tab opens once when you restore Helium's tabs (#132).** Since Helium 0.22.2 every
+  window has its own copy of each pinned tab, so a Helium device with two windows shared each
+  pin twice. With **Restore pinned tabs** on, a restore opened all of the copies, side by
+  side. It now opens each pinned page once, and the popup's tab count says so. Tabs that are
+  not pinned are restored as before, repeats included.
 
 ## [1.7.0] - 2026-11-27
 
