@@ -75,6 +75,15 @@ describe("history import/export", () => {
     expect(exported.some((u) => u.includes("access_token"))).toBe(false);
   });
 
+  it("does NOT export the redirects of a Google sign-in", async () => {
+    await chrome.history.addUrl({ url: "https://ok.com/article" });
+    await chrome.history.addUrl({ url: "https://accounts.google.hu/accounts/SetSID?ssdc=1&sidt=ALWU2cFAKE" });
+    await chrome.history.addUrl({ url: "https://accounts.google.com/v3/signin/challenge/dp?TL=APouJzFAKE" });
+    const exported = (await exportHistory()).map((i) => i.url);
+    expect(exported).toContain("https://ok.com/article");
+    expect(exported.some((u) => u.includes("accounts.google."))).toBe(false);
+  });
+
   it("skips an auth-token URL on import (defense in depth for legacy packets)", async () => {
     await importHistory([
       { url: "https://site.com/cb?id_token=abc", lastVisitTime: 1, visitCount: 1 },

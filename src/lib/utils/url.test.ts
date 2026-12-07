@@ -29,6 +29,28 @@ describe("isSensitiveUrl", () => {
     expect(isSensitiveUrl("https://x.com/?refresh_token=z")).toBe(true);
     expect(isSensitiveUrl("https://x.com/login?password=hunter2")).toBe(true);
   });
+  it("flags the pages of a Google sign-in (the Orion Drive setup, 2026-12-07)", () => {
+    // The four hops that reached a backend, with made-up values.
+    expect(isSensitiveUrl("https://accounts.google.hu/accounts/SetSID?ssdc=1&sidt=ALWU2cFAKE")).toBe(true);
+    expect(isSensitiveUrl("https://accounts.google.com/CheckCookie?continue=https%3A%2F%2Fwww.google.com%2F")).toBe(true);
+    expect(isSensitiveUrl("https://accounts.google.com/signin/oauth/v3/consent?authuser=0&part=AJi8hFAKE")).toBe(true);
+    expect(isSensitiveUrl("https://accounts.google.com/v3/signin/challenge/dp?TL=APouJzFAKE")).toBe(true);
+    // Every country twin, and YouTube's half of the session handoff.
+    expect(isSensitiveUrl("https://accounts.google.co.uk/accounts/SetSID?sidt=x")).toBe(true);
+    expect(isSensitiveUrl("https://accounts.google.com.br/accounts/SetSID?sidt=x")).toBe(true);
+    expect(isSensitiveUrl("https://accounts.youtube.com/accounts/SetSID?ssdc=1&sidt=x&continue=https%3A%2F%2Fwww.youtube.com")).toBe(true);
+    expect(isSensitiveUrl("https://ACCOUNTS.GOOGLE.COM/ServiceLogin")).toBe(true);
+  });
+  it("flags a SetSID handoff token on any host", () => {
+    expect(isSensitiveUrl("https://www.blogger.com/accounts/SetSID?ssdc=1&sidt=ALWU2cFAKE")).toBe(true);
+  });
+  it("leaves Google's other services, and a `tl` that is a language, alone", () => {
+    expect(isSensitiveUrl("https://myaccount.google.com/security")).toBe(false);
+    expect(isSensitiveUrl("https://mail.google.com/mail/u/0/#inbox")).toBe(false);
+    expect(isSensitiveUrl("https://translate.google.com/?sl=auto&tl=en&text=szia")).toBe(false);
+    expect(isSensitiveUrl("https://www.google.com/search?q=accounts.google.com")).toBe(false);
+    expect(isSensitiveUrl("https://accounts.google.com.example.net/")).toBe(false);
+  });
   it("does NOT flag ordinary URLs (no over-filtering)", () => {
     expect(isSensitiveUrl("https://telex.hu/belfold/2026/07/21/cikk")).toBe(false);
     expect(isSensitiveUrl("https://shop.com/list?code=US&sort=price")).toBe(false); // discount/country code

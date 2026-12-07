@@ -26,12 +26,31 @@ export function isSafeContentUrl(url: string | undefined | null): boolean {
 const SENSITIVE_URL_PARAMS = [
   "access_token", "id_token", "refresh_token", "client_secret",
   "token", "password", "otp", "api_key", "apikey",
+  // Google's cross-domain sign-in handoff, `/accounts/SetSID?ssdc=1&sidt=…`: the endpoint
+  // turns the value into the account's session cookies for that domain. Named here as well
+  // as caught by GOOGLE_SIGN_IN_HOST, because SetSID is served on more than one domain.
+  "sidt",
 ];
+
+/**
+ * Google's own sign-in hosts: accounts.google.com, its country twins (accounts.google.hu,
+ * accounts.google.co.uk, accounts.google.com.br) and accounts.youtube.com. A sign-in leaves
+ * a string of redirects on them in the browser's history (seen on Orion, 2026-12-07:
+ * SetSID, CheckCookie, the OAuth consent page, a `/v3/signin/challenge/dp` page), and their
+ * URLs carry one-time sign-in material: `sidt` above, and `TL`, the state of a sign-in in
+ * progress, which a 2026 report showed another browser could pick up and continue. `TL` is
+ * too generic a name to match on its own (`tl=` is Translate's target language), and Google
+ * keeps adding names, so the whole host is excluded instead. Every page here is a step of
+ * signing in, out or granting access, none of it worth syncing. myaccount.google.com and
+ * the other Google services are separate hosts and stay in.
+ */
+const GOOGLE_SIGN_IN_HOST = /^accounts\.(?:google\.[a-z]{2,3}(?:\.[a-z]{2})?|youtube\.com)\.?$/;
 
 /**
  * True if a URL carries an auth secret in its query OR fragment (many OAuth
  * providers return the token in the `#fragment`, e.g.
- * `.../callback#access_token=…`). Used to exclude such URLs from history sync.
+ * `.../callback#access_token=…`), or is a page of Google's own sign-in
+ * (GOOGLE_SIGN_IN_HOST). Used to exclude such URLs from history and open-tab sync.
  * Matches a sensitive name as a param KEY (`name=`), so a value that merely
  * contains the word doesn't trip it. Unparseable URLs are treated as not sensitive
  * (they're rejected elsewhere by isSafeContentUrl).
@@ -40,6 +59,7 @@ export function isSensitiveUrl(url: string | undefined | null): boolean {
   if (!url) return false;
   try {
     const u = new URL(url);
+    if (GOOGLE_SIGN_IN_HOST.test(u.hostname)) return true;
     const haystacks = [u.search.toLowerCase(), u.hash.toLowerCase()];
     return SENSITIVE_URL_PARAMS.some((p) => haystacks.some((h) => h.includes(`${p}=`)));
   } catch {
