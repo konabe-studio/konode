@@ -15,7 +15,9 @@ import { KEYS } from "@/lib/utils/storage";
 
 const PEER_ENTRIES = 400;
 const REJECTED = 50;
-const REJECT_HOST = "accounts.google.com";
+// Was accounts.google.com, the host Firefox was seen refusing. Google's sign-in pages are
+// no longer imported at all (isSensitiveUrl), so the refusal is modelled on a neutral host.
+const REJECT_HOST = "refused.example";
 
 function peerPacket(): Array<{ url: string; title: string; lastVisitTime: number; visitCount: number }> {
   return Array.from({ length: PEER_ENTRIES }, (_, i) => ({

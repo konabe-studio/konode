@@ -56,6 +56,13 @@ All notable changes to Konode. Format loosely follows
   Responsive Viewer as extensions of its own, so your other devices offered them as missing,
   with a store link that led nowhere. They are now left out, also when they come from an
   Orion device on an older version.
+- **Google's sign-in pages stay out of your synced history.** Signing in to Google leaves a
+  string of short-lived redirect pages in your browser history, and some of them carry
+  sign-in codes, such as the one that passes your session from Google to YouTube or to a
+  country site like google.hu. Konode synced them with the rest of your history. It now
+  leaves every page on accounts.google.com, its country versions and accounts.youtube.com
+  out of synced history and open tabs, as it already did for addresses that carry a password
+  or a login token. They stay in this browser's own history.
 
 ## [1.7.0] - 2026-11-27
 
