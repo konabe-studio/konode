@@ -13,7 +13,8 @@ import {
 import { diffBookmarks, diffHistory } from "./conflict-diff";
 import { exportSession, importSession } from "@/lib/handlers/tabs-handler";
 import {
-  exportHistory, importHistory, newLocalHistoryIndex, historyReach, historySinceApplied, type LocalHistoryIndex,
+  exportHistory, importHistory, newLocalHistoryIndex, historyReach, historySinceApplied, historyInMilliseconds,
+  type LocalHistoryIndex,
 } from "@/lib/handlers/history-handler";
 import { exchangeSentTabs, queueSentTab, sentFileName } from "@/lib/sync/sent-tabs";
 import { openSentTabs } from "@/lib/sent-tabs-browser";
@@ -1833,7 +1834,12 @@ export class SyncEngine {
     // An unchanged history file comes without its payload (#96). Reaching this line means
     // the check above did not recognise it after all, so it is fetched now.
     const full = await this.fullPacket(packet);
-    const payload = await this.openPacket(full);
+    const opened = await this.openPacket(full);
+    // Visit times in milliseconds before anything weighs them: an Orion on Konode 1.7.0 or
+    // older publishes seconds, which read as 1970 here and pulled the local read back to 1970.
+    const payload = dataType === "history" && Array.isArray(opened)
+      ? historyInMilliseconds(opened as SyncHistoryItem[])
+      : opened;
     // A CHANGED history packet is compared only from where the last one imported from that
     // peer ended (#96, historySinceApplied), so the local read covers minutes, not the
     // peer's whole window.

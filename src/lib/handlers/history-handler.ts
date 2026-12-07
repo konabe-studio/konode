@@ -54,6 +54,81 @@ const IMPORT_CONCURRENCY = 16;
  * persisted so an MV3 worker restart doesn't have to rediscover it.
  */
 
+// ─── Seconds or milliseconds ─────────────────────────────────────────────
+
+/**
+ * Below this a history time is SECONDS since the epoch, at or above it milliseconds.
+ *
+ * The history API counts milliseconds on Chrome and Firefox, and Konode's packets always
+ * have. Orion counts seconds (Orion 1.1.4 on macOS, measured 2026-12-07): its
+ * `history.search` reported a visit made that morning as 1796641020, and its
+ * `history.addUrl` stored the 1796642560038 we sent as a visit in the year 58903. Read as
+ * milliseconds, its own visits reached the other devices dated January 1970.
+ *
+ * The size of the number settles the unit with room on both sides: 1e11 milliseconds is
+ * March 1973, older than any visit a browser holds, and 1e11 seconds is the year 5138.
+ */
+const SECONDS_BELOW = 1e11;
+
+/** A history time in milliseconds, whichever unit the browser or the peer reported it in. */
+export function historyTimeMs(t: number): number;
+export function historyTimeMs(t: number | undefined): number | undefined;
+export function historyTimeMs(t: number | undefined): number | undefined {
+  return t !== undefined && t > 0 && t < SECONDS_BELOW ? t * 1000 : t;
+}
+
+/** A peer's entries with every visit time in milliseconds: an Orion on Konode 1.7.0 or older sends seconds. */
+export function historyInMilliseconds(items: SyncHistoryItem[]): SyncHistoryItem[] {
+  return items.map((item) => {
+    const t = historyTimeMs(item.lastVisitTime);
+    return t === item.lastVisitTime ? item : { ...item, lastVisitTime: t };
+  });
+}
+
+/**
+ * Is this Orion's history API, which counts seconds?
+ *
+ * Read off the browser's own recent visits, since nothing else tells: Orion presents itself to
+ * extensions as Chromium (its packets said `engine: "chromium"`), so the engine can't be asked.
+ * One visit reported in seconds settles it. Pages that only arrived from peers are left out.
+ *
+ * The same API has two more traits, both measured on Orion 1.1.4 (2026-12-07), and the answer
+ * here stands for them as well:
+ * - A query with an `endTime` answers nothing at all, so it is never sent one (see
+ *   coverLocalHistory). The first version of this check asked with one and saw no visits.
+ * - A visit filed in the future is left out of every answer. A peer's visit that an older
+ *   build stored in milliseconds lands tens of thousands of years ahead, so Konode never saw
+ *   it again and added it once more on every changed packet.
+ *
+ * With no visit of its own to go by, the browser is taken to use the standard unit. On Orion
+ * that leaves one case open, an import before Orion has a single visit of its own, which can't
+ * happen to a user who installed Konode from a store page in that same browser.
+ *
+ * Asked once per worker, since the answer can't change while the browser runs.
+ */
+let countsSeconds: Promise<boolean> | null = null;
+
+/** Forget the cached answer. Tests only: a worker never changes browsers. */
+export function resetHistoryClock(): void {
+  countsSeconds = null;
+}
+
+function historyCountsSeconds(): Promise<boolean> {
+  countsSeconds ??= (async () => {
+    try {
+      const stamps = await getImportedHistoryStamps();
+      const rows = await browser.history.search({ text: "", startTime: 0, maxResults: 200 });
+      return rows.some((h) => {
+        const t = h.lastVisitTime;
+        return !!h.url && !!t && t > 0 && t < SECONDS_BELOW && stamps[canonicalUrlKey(h.url)] === undefined;
+      });
+    } catch {
+      return false;
+    }
+  })();
+  return countsSeconds;
+}
+
 // ─── Export ──────────────────────────────────────────────────────────────
 
 export async function exportHistory(daysLimit = 30): Promise<SyncHistoryItem[]> {
@@ -100,7 +175,7 @@ export async function exportHistory(daysLimit = 30): Promise<SyncHistoryItem[]> 
     const key = canonicalUrlKey(item.url);
     const stamp = stamps[key];
     if (stamp !== undefined) {
-      if ((item.lastVisitTime ?? 0) <= stamp + IMPORT_STAMP_TOLERANCE_MS) continue;
+      if ((historyTimeMs(item.lastVisitTime) ?? 0) <= stamp + IMPORT_STAMP_TOLERANCE_MS) continue;
       reclaimed.push(key); // visited here since it arrived — it's genuinely ours now
     }
     publishable.push(item);
@@ -113,7 +188,8 @@ export async function exportHistory(daysLimit = 30): Promise<SyncHistoryItem[]> 
   return publishable.map((item) => ({
     url: item.url!,
     title: item.title,
-    lastVisitTime: item.lastVisitTime ?? Date.now(),
+    // Always milliseconds on the way out, whatever the browser counts in.
+    lastVisitTime: historyTimeMs(item.lastVisitTime) ?? Date.now(),
     visitCount: item.visitCount ?? 1,
   }));
 }
@@ -225,18 +301,22 @@ export function historySinceApplied(
  * Make `index` reach back to `since`, reading only the stretch it does not cover yet. A
  * later peer whose history reaches further back than the first one's extends it; one that
  * fits inside costs nothing.
+ *
+ * `orion`: Orion answers a query with an `endTime` with nothing, so there the read starts at
+ * `since` and runs to now, covered stretch included. The map keeps the newest time per page,
+ * so reading a stretch twice changes nothing.
  */
-async function coverLocalHistory(index: LocalHistoryIndex, since: number): Promise<void> {
+async function coverLocalHistory(index: LocalHistoryIndex, since: number, orion: boolean): Promise<void> {
   if (!(since < index.since)) return;
   const query: { text: string; startTime: number; maxResults: number; endTime?: number } = {
     text: "", startTime: since, maxResults: INDEX_MAX_RESULTS,
   };
-  if (Number.isFinite(index.since)) query.endTime = index.since;
+  if (Number.isFinite(index.since) && !orion) query.endTime = index.since;
   const rows = await browser.history.search(query);
   for (const h of rows) {
     if (!h.url) continue;
     const key = canonicalUrlKey(h.url);
-    const t = h.lastVisitTime ?? 0;
+    const t = historyTimeMs(h.lastVisitTime) ?? 0;
     // Never lower a time: the import may already have written a newer one for this page.
     const known = index.visits.get(key);
     if (known === undefined || t > known) index.visits.set(key, t);
@@ -269,7 +349,15 @@ export async function importHistory(
   // The sync engine hands every peer's import the same index, once per cycle, because
   // reading local history is the expensive part of an import and it was being paid per
   // peer. Only the window these entries reach back to is read (see LocalHistoryIndex).
-  await coverLocalHistory(localIndex, historyWindowStart(items));
+  //
+  // Everything below counts milliseconds. An Orion peer on Konode 1.7.0 or older sends
+  // seconds, and this browser may store seconds (see SECONDS_BELOW).
+  items = historyInMilliseconds(items);
+  // null until this browser has told us, one way or the other.
+  let visitTimeAccepted = await getVisitTimeSupport();
+  // Only worth asking where a visit time may be sent at all: Chrome refuses the property.
+  const seconds = visitTimeAccepted !== false && await historyCountsSeconds();
+  await coverLocalHistory(localIndex, historyWindowStart(items), seconds);
   const localLastVisit = localIndex.visits;
 
   // One stamp for the whole batch: the moment these visits arrived here. exportHistory
@@ -278,8 +366,6 @@ export async function importHistory(
   // What this browser has already refused. Re-attempting those every cycle was the single
   // biggest source of both wasted work and audit-log noise (see HIST_REJECT_RETRY_MS).
   const rejectedBefore = await getRejectedHistoryUrls();
-  // null until this browser has told us, one way or the other.
-  let visitTimeAccepted = await getVisitTimeSupport();
   let added = 0;
   let staleRejects = 0;
   const importedUrls: string[] = [];
@@ -304,8 +390,11 @@ export async function importHistory(
     // rounded. It has to be COMPARED rounded too. Compared raw, a Chromium visit whose
     // fraction was under .5 was stored as 151 and read as 151.4 on the next cycle, which is
     // newer, so Firefox took the same visit again on every sync: half of a Chromium peer's
-    // history, every minute, since 1.0.2.
-    const peerTime = item.lastVisitTime ? Math.round(item.lastVisitTime) : undefined;
+    // history, every minute, since 1.0.2. A browser that stores whole seconds gets the same
+    // rule one step coarser: the time is cut to the second it will be read back as.
+    const peerTime = !item.lastVisitTime ? undefined
+      : seconds ? Math.floor(item.lastVisitTime / 1000) * 1000
+      : Math.round(item.lastVisitTime);
     // Take a peer's visit only when it is genuinely NEWER than anything we already hold
     // for that page. That single test is what keeps this from looping, on both engines:
     // Chrome's addUrl stamps the visit NOW, so our local time immediately exceeds the
@@ -351,7 +440,8 @@ export async function importHistory(
     const sendTime = job.visitTime !== undefined && visitTimeAccepted !== false;
     try {
       const details: chrome.history.Url & { visitTime?: number } = { url: job.url };
-      if (sendTime) details.visitTime = job.visitTime;
+      // In the unit the browser stores, or Orion files the visit in the year 58903.
+      if (sendTime) details.visitTime = seconds ? job.visitTime! / 1000 : job.visitTime;
       await browser.history.addUrl(details);
       if (sendTime && visitTimeAccepted === null) {
         visitTimeAccepted = true;
