@@ -20,7 +20,7 @@ the bucket's address. So far it is tested here on Firefox and on Chromium agains
 server (2026-11-30): bookmarks, history and open tabs both ways, a deletion, end-to-end
 encryption, and Test connection.
 
-Last updated: 2026-11-30 · Konode version: 1.6.0, unless a note says otherwise
+Last updated: 2026-12-07 · Konode version: 1.6.0, unless a note says otherwise
 
 ## Legend
 
@@ -51,7 +51,7 @@ A blank cell means the row stops earlier: Konode can't be installed there at all
 | Firefox | Gecko | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Waterfox | Gecko | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Zen | Gecko | ✅ | ✅ | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Orion (macOS) | WebKit | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ |
+| Orion (macOS) | WebKit | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ |
 | Zephium | Own runtime | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ### Desktop: notes
@@ -138,7 +138,9 @@ Tested here, Zen 1.24.3b (Firefox 160) with Konode 1.6.0, 2026-11-23: against a 
 
 **Install from:** Chrome Web Store or Firefox Add-ons, from inside Orion
 
-User reports on Orion RC ([#7](https://github.com/konabe-studio/konode/issues/7), [#9](https://github.com/konabe-studio/konode/issues/9), [#24](https://github.com/konabe-studio/konode/issues/24)). In August Orion RC had no `history.search` or `management.getAll`; not re-checked since. Drive: Konode fixed its side on 2026-09-08 (#24), not re-tested
+Tested here, Orion 1.1.4 on macOS 26.7.3 (Intel, in a virtual machine) with Konode 1.7.0 from the Chrome Web Store, 2026-12-07: against a Chromium device on WebDAV, bookmarks (adds, renames, moves, deletions, a folder rename), open tabs and Send to device, both ways; then signed in to Google Drive and uploaded there, with no exchange over Drive tested. Installing from the Web Store needs Chrome extensions allowed in Orion's settings first. Orion has two bookmark bar roots, Favorites and Bookmarks Bar: both go to the other devices' bars, and their bar bookmarks arrive in Bookmarks Bar. A restore opens every tab with one click. A tab opened in the background has no address until it is clicked, so the other devices see it only after that
+
+History and the extension list sent nothing until Orion was restarted once after setup; from then on both worked, each with a flaw on 1.7.0. Orion counts history times in seconds where Chrome and Firefox count milliseconds, so the visit times it sends read as January 1970, and a visit from another device lands in Orion's history in the year 58903, where Orion leaves it out of what it tells extensions. The extension list includes Orion's built-in VisBug and Responsive Viewer, which the other devices then list as missing, with a store link that leads nowhere. Both are fixed for the next version and tested here on the same Orion. Orion tells extensions it is Chromium, so the other devices list it as a Chromium browser. Earlier user reports: [#7](https://github.com/konabe-studio/konode/issues/7), [#9](https://github.com/konabe-studio/konode/issues/9), [#24](https://github.com/konabe-studio/konode/issues/24)
 
 #### Zephium
 
@@ -293,11 +295,11 @@ Field test against Brave on one WebDAV folder with end-to-end encryption, 2026-0
 
 | | Chromium | Firefox (desktop) | Firefox for Android | Orion (WebKit) |
 |---|---|---|---|---|
-| History from other devices | Arrives dated at the sync | Keeps the original visit date | Not available | ⏳ |
+| History from other devices | Arrives dated at the sync | Keeps the original visit date | Not available | Arrives misdated on macOS (Orion counts in seconds, see its note) |
 | Tab groups | Restored, with names and colours once Konode may read them | Restored where the browser has groups (Firefox 138 and later) | Restored ungrouped | Restored ungrouped |
-| Send to device: sending | Right-click a page or a link, or the popup | Also from a tab's own menu | From the popup | ⏳ |
-| Send to device: receiving | ✅ | ✅ | ✅ | ⏳ |
-| Google Drive sign-in | PKCE flow, works on every desktop Chromium browser, not only Chrome. On Android it works on Quetta and Vivaldi, not on Yandex, and crashes Cromite | Same flow | Not available | Fails on iOS |
+| Send to device: sending | Right-click a page or a link, or the popup | Also from a tab's own menu | From the popup | From the popup on macOS (right-click not tried) |
+| Send to device: receiving | ✅ | ✅ | ✅ | ✅ on macOS |
+| Google Drive sign-in | PKCE flow, works on every desktop Chromium browser, not only Chrome. On Android it works on Quetta and Vivaldi, not on Yandex, and crashes Cromite | Same flow | Not available | Works on macOS, fails on iOS |
 
 ## Test checklist (per browser)
 
