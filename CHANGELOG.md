@@ -45,6 +45,17 @@ All notable changes to Konode. Format loosely follows
   pin twice. With **Restore pinned tabs** on, a restore opened all of the copies, side by
   side. It now opens each pinned page once, and the popup's tab count says so. Tabs that are
   not pinned are restored as before, repeats included.
+- **History on Orion keeps the right dates.** Orion counts history time in seconds where
+  Chrome and Firefox count milliseconds. So Orion's own visits reached your other devices
+  dated January 1970, and a visit from another device was filed in Orion's history in the
+  year 58903, where Orion hides it from Konode, which then added it again on later syncs.
+  Konode now reads and writes Orion's history in seconds, and a visit an older Orion sent
+  is read correctly too. A page already filed in the future gets its right date the next
+  time it arrives from another device.
+- **Orion's built-in tools no longer show as missing extensions.** Orion lists VisBug and
+  Responsive Viewer as extensions of its own, so your other devices offered them as missing,
+  with a store link that led nowhere. They are now left out, also when they come from an
+  Orion device on an older version.
 
 ## [1.7.0] - 2026-11-27
 

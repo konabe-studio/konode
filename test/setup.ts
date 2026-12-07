@@ -55,6 +55,14 @@ resetBookmarks();
 // Konode's history sync turns on exactly that difference — it is how a visit that arrived
 // from a peer is told apart from one the user made — so both have to be testable. The
 // default is firefox, which is what the original tests were written against.
+//
+// "orion" models Orion 1.1.4 on macOS (measured 2026-12-07): its history counts SECONDS.
+// `search` reports lastVisitTime in seconds, and `addUrl` takes visitTime in seconds, so a
+// millisecond time sent there is stored as a visit tens of thousands of years ahead. The
+// search RANGE is still taken in milliseconds: Konode's export asked for the last 30 days
+// in milliseconds and got that morning's visits back. Entries are stored as reported. Two more
+// traits, measured the same day: a query with an `endTime` answers nothing at all, and a visit
+// filed in the future is left out of every answer.
 let histEntries = new Map();
 const histApi = {
   __engine: "firefox",
@@ -62,11 +70,16 @@ const histApi = {
   // reaches back to, and a fake that returned everything whatever the range would hide a
   // window that leaves pages out. A browser matches a page by its visits in the range; the
   // fake keeps only the last visit, so it matches on that.
-  search: ({ maxResults, startTime, endTime } = {}) =>
-    Promise.resolve([...histEntries.values()]
-      .filter((h) => (startTime === undefined || h.lastVisitTime >= startTime) &&
-        (endTime === undefined || h.lastVisitTime < endTime))
-      .slice(0, maxResults ?? Infinity)),
+  search: ({ maxResults, startTime, endTime } = {}) => {
+    const orion = histApi.__engine === "orion";
+    if (orion && endTime !== undefined) return Promise.resolve([]);
+    const msOf = (h) => orion ? h.lastVisitTime * 1000 : h.lastVisitTime;
+    return Promise.resolve([...histEntries.values()]
+      .filter((h) => (startTime === undefined || msOf(h) >= startTime) &&
+        (endTime === undefined || msOf(h) < endTime) &&
+        (!orion || msOf(h) <= Date.now() + 60_000))
+      .slice(0, maxResults ?? Infinity));
+  },
   addUrl: ({ url, visitTime }) => {
     // Chrome validates `details` STRICTLY and throws on an unknown property. It does not
     // quietly ignore visitTime, which the handler assumed for a long time — so on Chromium
@@ -89,7 +102,9 @@ const histApi = {
     // The fake used to KEEP the previous time when no visitTime was passed, which is
     // neither engine — it made a plain user visit invisible in the timeline, so a
     // republish loop couldn't be observed at all.
-    const stamp = histApi.__engine === "chrome" ? Date.now() : (visitTime ?? Date.now());
+    const stamp = histApi.__engine === "chrome" ? Date.now()
+      : histApi.__engine === "orion" ? (visitTime ?? Math.floor(Date.now() / 1000))
+      : (visitTime ?? Date.now());
     histEntries.set(key, {
       id: key, url: key, title: "",
       lastVisitTime: stamp,
