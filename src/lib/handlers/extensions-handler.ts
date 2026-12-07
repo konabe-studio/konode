@@ -1,7 +1,7 @@
 import type { SyncExtension } from "@/lib/types";
 import { logger } from "@/lib/utils/logger";
 import { browser, currentStore } from "@/lib/utils/ext";
-import { storeUrlFor } from "@/lib/utils/extensions-match";
+import { isBrowserOwnExtension, storeUrlFor } from "@/lib/utils/extensions-match";
 import { dataTypeApiPresent } from "@/lib/utils/capabilities";
 
 // Legacy webstore URL: Chrome redirects /detail/<id> to the correct listing.
@@ -49,11 +49,10 @@ export async function exportExtensions(): Promise<SyncExtension[]> {
       if (ext.id === selfId) return false;             // don't sync ourselves
       if (ext.type === "theme") return false;          // themes aren't installable "extensions"
       if (ext.installType === "admin") return false;   // policy force-installs the user can't manage
-      // The browser's own parts on GeckoView browsers (Iceraven, and Firefox for Android's
-      // family): Mozilla Android Components ship as add-ons with ids under @mozac.org and
-      // report installType "normal", so they looked like something the user installed and
-      // reached every other device as "missing" (Iceraven 2.53.1, 2026-11-24).
-      if (ext.id.endsWith("@mozac.org")) return false;
+      // The browser's own parts: Mozilla Android Components on GeckoView browsers, Orion's
+      // built-in tools. They report themselves like something the user installed and reached
+      // every other device as "missing" (see isBrowserOwnExtension).
+      if (isBrowserOwnExtension(ext.id)) return false;
       // NOTE: previously "other" was also dropped as "built-in", but that also
       // silently excluded sideloaded/externally-installed extensions. Chrome
       // reports genuine dev/sideload installs as "development"/"sideload", so

@@ -152,7 +152,26 @@ export function missingLocally(
   locals: LocalExtLike[],
   localStore: Store,
 ): SyncExtension[] {
-  return remote.filter((e) => e.type !== "theme" && !isInstalledLocally(e, locals, localStore));
+  return remote.filter((e) =>
+    e.type !== "theme" && !isBrowserOwnExtension(e.id) && !isInstalledLocally(e, locals, localStore));
+}
+
+/**
+ * Is this a part of the browser itself rather than something the user installed? Such an
+ * entry can't be installed anywhere else, so listing it on another device as "missing" only
+ * offers a store link that leads nowhere.
+ *
+ * - GeckoView browsers ship Mozilla Android Components as add-ons with ids under @mozac.org,
+ *   reported as normal installs (Iceraven 2.53.1, 2026-11-24).
+ * - Orion lists its built-in tools, VisBug as `_design_mode` and Responsive Viewer as
+ *   `_responsive_viewer` (Orion 1.1.4 on macOS, 2026-12-07). No store id looks like that: a
+ *   Chrome id is 32 letters from a to p, a Firefox id an email-like name or a {guid}.
+ *
+ * Checked on export, and again on the receiving side, since a device on 1.7.0 or older
+ * still publishes them.
+ */
+export function isBrowserOwnExtension(id: string): boolean {
+  return id.endsWith("@mozac.org") || /^_[A-Za-z0-9_]+$/.test(id);
 }
 
 /**

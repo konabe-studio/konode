@@ -61,4 +61,17 @@ describe("exportExtensions: the browser's own add-ons stay home", () => {
 
     expect((await exportExtensions()).map((e) => e.id)).toEqual(["uBlock0@raymondhill.net"]);
   });
+
+  it("leaves out Orion's built-in tools, which have no store to install them from", async () => {
+    // As Orion 1.1.4 on macOS lists them (2026-12-07), next to one from the Chrome Web Store.
+    (globalThis as any).chrome.management = {
+      getAll: () => Promise.resolve([
+        { id: "_design_mode", name: "VisBug", version: "0.3.47", enabled: true, type: "extension", installType: "normal" },
+        { id: "_responsive_viewer", name: "Responsive Viewer", version: "1.0.18", enabled: true, type: "extension", installType: "normal" },
+        { id: "cjpalhdlnbpafiamejdnhcphjbkeiagm", name: "uBlock Origin", version: "1.0", enabled: true, type: "extension", installType: "normal" },
+      ]),
+    };
+
+    expect((await exportExtensions()).map((e) => e.id)).toEqual(["cjpalhdlnbpafiamejdnhcphjbkeiagm"]);
+  });
 });

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   normalizeExtName, inferStore, isInstalledLocally, missingLocally, storeUrlFor, installOrSearchUrl, STORE_NAME,
+  isBrowserOwnExtension,
 } from "@/lib/utils/extensions-match";
 import type { SyncExtension } from "@/lib/types";
 
@@ -96,6 +97,32 @@ describe("missingLocally", () => {
   it("still drops what is installed here", () => {
     const remote = [ext({ id: CHROME_ID, name: "uBlock Origin" })];
     expect(missingLocally(remote, [{ id: CHROME_ID }], "chrome")).toEqual([]);
+  });
+  it("drops a browser's built-in parts a peer on an older build still publishes", () => {
+    // Orion 1.1.4 on 1.7.0 sent its built-in tools (2026-12-07); an Iceraven on 1.6.0 or
+    // older sends Mozilla Android Components. Neither can be installed anywhere else.
+    const remote = [
+      ext({ id: "_design_mode", name: "VisBug", store: "chrome" }),
+      ext({ id: "_responsive_viewer", name: "Responsive Viewer", store: "chrome" }),
+      ext({ id: "icons@mozac.org", name: "Mozilla Android Components - Browser Icons", store: "firefox" }),
+      ext({ id: CHROME_ID, name: "uBlock Origin" }),
+    ];
+    expect(missingLocally(remote, [], "chrome").map((e) => e.name)).toEqual(["uBlock Origin"]);
+  });
+});
+
+describe("isBrowserOwnExtension", () => {
+  it("knows Orion's built-in tools and GeckoView's Android Components", () => {
+    expect(isBrowserOwnExtension("_design_mode")).toBe(true);
+    expect(isBrowserOwnExtension("_responsive_viewer")).toBe(true);
+    expect(isBrowserOwnExtension("readerview@mozac.org")).toBe(true);
+  });
+  it("never takes a store id for one", () => {
+    expect(isBrowserOwnExtension(CHROME_ID)).toBe(false);
+    expect(isBrowserOwnExtension(FF_ID)).toBe(false);
+    expect(isBrowserOwnExtension("{9e8f0a12-3b4c-4d5e-8f90-a1b2c3d4e5f6}")).toBe(false);
+    // An email-like Firefox id may start with an underscore; the @ keeps it out.
+    expect(isBrowserOwnExtension("_tool@example.com")).toBe(false);
   });
 });
 
