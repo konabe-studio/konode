@@ -196,19 +196,50 @@ export async function importSession(session: SyncSession): Promise<void> {
   const opened: OpenedTab[] = [];
   const noteOpened = (): Promise<void> =>
     rememberOpened(opened.map((o) => ({ id: o.tabId, url: openable[o.at].url })));
+  type LiveTab = { id?: number; url?: string; pendingUrl?: string; windowId?: number };
+  const openedByAddress = (live: (LiveTab | null | undefined)[], list: string[], from: number, windowId?: number): void => {
+    // Newest first, so a page that was already open here before the restore is the last
+    // one taken for it.
+    const candidates = live
+      .filter((t): t is LiveTab & { id: number } => typeof t?.id === "number")
+      .sort((a, b) => b.id - a.id);
+    const used = new Set<number>(opened.map((o) => o.tabId));
+    list.forEach((url, i) => {
+      const key = canonicalUrlKey(url);
+      const hit = candidates.find((t) => !used.has(t.id) && [t.url, t.pendingUrl].some((u) => !!u && canonicalUrlKey(u) === key));
+      if (!hit) return;
+      used.add(hit.id);
+      opened.push({ at: from + i, tabId: hit.id, windowId: hit.windowId ?? windowId });
+    });
+  };
   const openAllInOneWindow = async (list: string[], from: number): Promise<void> => {
     try {
       const win = await browser.windows.create({ url: list, focused: true });
       // Chrome and Firefox both answer with the new window's tabs in the order of `list`,
-      // each still loading its page. An engine that leaves them out gets asked; one that
-      // refuses that too restores ungrouped.
-      let tabs = win?.tabs;
-      if (!tabs?.length && typeof win?.id === "number") {
-        try { tabs = await browser.tabs.query({ windowId: win.id }); } catch { tabs = undefined; }
+      // each still loading its page, and then the order is the answer.
+      const winId = typeof win?.id === "number" ? win.id : undefined;
+      const inOrder = (tabs: (LiveTab | null | undefined)[] | undefined): boolean => {
+        if (!tabs || tabs.length < list.length || !tabs.slice(0, list.length).every((t) => typeof t?.id === "number")) return false;
+        tabs.slice(0, list.length).forEach((t, i) => {
+          opened.push({ at: from + i, tabId: t!.id!, windowId: winId });
+        });
+        return true;
+      };
+      if (inOrder(win?.tabs as (LiveTab | null | undefined)[] | undefined)) return;
+      // An engine that leaves the tabs out gets asked. A window holding exactly as many tabs
+      // as were asked for is the new one, in their order, and they may still be at
+      // about:blank, so the order is the only thing to go by.
+      let live: (LiveTab | null | undefined)[] = [];
+      try {
+        live = (await browser.tabs.query(winId !== undefined ? { windowId: winId } : {})) as LiveTab[];
+      } catch {
+        return; // restores ungrouped
       }
-      tabs?.slice(0, list.length).forEach((t, i) => {
-        if (typeof t.id === "number") opened.push({ at: from + i, tabId: t.id, windowId: win?.id });
-      });
+      if (winId !== undefined && live.length === list.length && inOrder(live)) return;
+      // Orion for iOS answers with a list of nulls (2026-12-15) and opens the tabs beside
+      // the ones already there, so they are found by address. A tab still at about:blank
+      // goes unmatched and restores ungrouped, which beats grouping the wrong one.
+      openedByAddress(live, list, from, winId);
     } catch (err) {
       logger.error("importSession", err);
     }
