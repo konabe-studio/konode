@@ -721,6 +721,34 @@ describe("importBookmarks — moves", () => {
     expect(wdtChildren.find((c) => c.url === "https://x.com")).toBeTruthy(); // stayed put
   });
 
+  it("ignores a stale peer's move record past the 90 days, as its own were dropped", async () => {
+    // A peer that stopped syncing never expires its records, while this device's copy of
+    // them was dropped at 90 days. Compared with nothing, the old record won every sync, and
+    // two stale peers with different orders moved the bookmarks back and forth without end
+    // (Orion on iOS, 2026-12-15).
+    const wdt = await chrome.bookmarks.create({ parentId: "1", title: "WDT" });
+    await chrome.bookmarks.create({ parentId: wdt.id, title: "X", url: "https://x.com" });
+
+    const old = Date.now() - 100 * 24 * 60 * 60 * 1000;
+    await importBookmarks(
+      { ...payload([link("X", "https://x.com")]), moves: [{ url: "https://x.com", at: old }] },
+      "merge", "lww",
+    );
+
+    const wdtChildren = await chrome.bookmarks.getChildren(wdt.id);
+    expect(wdtChildren.find((c) => c.url === "https://x.com")).toBeTruthy(); // stayed put
+  });
+
+  it("ignores a stale peer's rename record past the 90 days", async () => {
+    await seed("Mine", "https://x.com");
+    const old = Date.now() - 100 * 24 * 60 * 60 * 1000;
+    await importBookmarks(
+      { ...payload([link("Theirs", "https://x.com")]), titles: [{ url: "https://x.com", title: "Theirs", at: old }] },
+      "merge", "lww",
+    );
+    expect((await chrome.bookmarks.getChildren("1")).find((c) => c.url === "https://x.com")?.title).toBe("Mine");
+  });
+
   it("places a moved bookmark at the peer's index, not at the end", async () => {
     // Local order inside folder F: A, X, B
     const f = await chrome.bookmarks.create({ parentId: "1", title: "F" });
