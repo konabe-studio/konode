@@ -52,6 +52,18 @@ All notable changes to Konode. Format loosely follows
   Konode now reads and writes Orion's history in seconds, and a visit an older Orion sent
   is read correctly too. A page already filed in the future gets its right date the next
   time it arrives from another device.
+- **Bookmarks stop moving around when an old device is still in your sync folder.** A
+  device you stopped using leaves its file behind, and that file keeps move and rename
+  records older than 90 days, which your active devices had already dropped. Compared with
+  nothing, those old records won on every sync, so each old device pulled your bookmarks
+  back into its own order, one after another, and the Activity log showed "moved" counts
+  on every sync with nothing changed. Records older than 90 days are now ignored from other
+  devices too, the same as on this one.
+- **Restoring tabs on Orion for iPhone and iPad no longer stops with an error.** The tabs
+  opened, but Konode then stopped with "null is not an object (evaluating 'R.id')" in the
+  Activity log, so tabs from a tab group on your other device came back without their group.
+  Konode now finds the tabs it opened by their address, and puts them back into their group.
+  Whether Orion shows that group in its own tab group list has not been checked yet.
 - **Orion's built-in tools no longer show as missing extensions.** Orion lists VisBug and
   Responsive Viewer as extensions of its own, so your other devices offered them as missing,
   with a store link that led nowhere. They are now left out, also when they come from an

@@ -190,6 +190,64 @@ describe("restoring groups", () => {
     expect(tabGroups().__groups()[0]).toMatchObject({ title: "Work", color: "cyan", windowId: 2 });
   });
 
+  // Orion for iOS (2026-12-15) opens the window but answers windows.create with a list of
+  // nulls. Reading `id` off the first one threw, so the restore stopped with the tabs open
+  // and never reached the grouping, on every restore.
+  for (const windowId of [undefined, "kept"] as const) {
+    it(`groups by address when windows.create answers with nulls (${windowId ? "window id given" : "no window id"})`, async () => {
+      await setSingleTabOpenLimit(true);
+      const windows = chrome.windows as any;
+      const realCreate = windows.create;
+      // Already open here, and older than anything the restore opens: never the one taken.
+      await chrome.tabs.create({ url: "https://z.example/" });
+      windows.create = async (p: object) => {
+        const win = await realCreate(p);
+        return { id: windowId ? win.id : undefined, tabs: win.tabs.map(() => null) };
+      };
+      try {
+        await importSession(session(
+          [{ url: "https://a.example/", group: 0 }, { url: "https://b.example/", group: 0 }, { url: "https://c.example/" }],
+          [{ title: "Work", color: "cyan" }],
+        ));
+      } finally {
+        windows.create = realCreate;
+      }
+
+      const now = await openNow();
+      expect(now.map((t) => t.url)).toEqual(["https://z.example/", "https://a.example/", "https://b.example/", "https://c.example/"]);
+      expect(now[1].groupId).toBeGreaterThanOrEqual(0);
+      expect(now[1].groupId).toBe(now[2].groupId);
+      expect(now[0].groupId).toBe(-1);
+      expect(now[3].groupId).toBe(-1);
+      expect(tabGroups().__groups()[0]).toMatchObject({ title: "Work", color: "cyan", windowId: 2 });
+    });
+  }
+
+  it("groups by order when windows.create leaves the tabs out and they are still loading", async () => {
+    // The new window holds only the tabs just asked for, so their order is the answer even
+    // before any of them has an address to match by.
+    await setSingleTabOpenLimit(true);
+    const windows = chrome.windows as any;
+    const realCreate = windows.create;
+    const realQuery = tabs.query;
+    windows.create = async (p: object) => ({ ...(await realCreate(p)), tabs: [] });
+    tabs.query = async (q: object) => (await realQuery(q)).map((t: any) => ({ ...t, url: "about:blank" }));
+    try {
+      await importSession(session(
+        [{ url: "https://a.example/", group: 0 }, { url: "https://b.example/", group: 0 }, { url: "https://c.example/" }],
+        [{ title: "Work", color: "cyan" }],
+      ));
+    } finally {
+      windows.create = realCreate;
+      tabs.query = realQuery;
+    }
+
+    const now = await openNow();
+    expect(now[0].groupId).toBeGreaterThanOrEqual(0);
+    expect(now[0].groupId).toBe(now[1].groupId);
+    expect(now[2].groupId).toBe(-1);
+  });
+
   it("groups the tabs it opens when one of the session's tabs is already open here", async () => {
     // A restore opens only what is not open here yet (#51), so the tabs it groups are the
     // ones it opened, counted in that shorter list. Reading the group off the wrong tab
