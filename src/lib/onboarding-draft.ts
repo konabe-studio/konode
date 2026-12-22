@@ -9,7 +9,8 @@
  * setup' button".
  *
  * What is kept, and what is not:
- * - Where the wizard was, the device name, the storage card and its fields, the data
+ * - Where the wizard was, the device name, the storage card and its fields (the Drive
+ *   folder's name among them, #139), the data
  *   types, and the bookmarks picked to stay out of sync (#54). The GitHub and Gitea tokens, the WebDAV password and the S3 secret key are kept too: GitHub shows a
  *   fine-grained token once, and both end up in the same storage the moment setup
  *   completes. What the completed case does not have is a token sitting there for a setup
@@ -38,6 +39,7 @@ export interface OnboardingDraft {
   step: DraftStep;
   deviceLabel: string;
   provider: ProviderId | null;
+  gdriveFolder: string; // the Drive folder's name (#139); "" is the default
   githubToken: string;
   githubRepo: string;
   githubBranch: string;
@@ -109,6 +111,8 @@ function validDraft(raw: Partial<OnboardingDraft>, now: number): OnboardingDraft
     step: raw.step,
     deviceLabel: str(raw.deviceLabel),
     provider: raw.provider ?? null,
+    // A draft from before #139 has none, which is the default folder.
+    gdriveFolder: str(raw.gdriveFolder),
     githubToken: str(raw.githubToken),
     githubRepo: str(raw.githubRepo),
     githubBranch: str(raw.githubBranch) || "main",

@@ -809,14 +809,35 @@
       }
     }
   },
-  "opt_drive_folder_label": {
-    "message": "Drive-Ordner-ID"
+  "opt_gdrive_folder_label": {
+    "message": "Ordner in Drive"
+  },
+  "opt_gdrive_folder_hint": {
+    "message": "Geräte, die denselben Ordner nutzen, synchronisieren miteinander. Für eine getrennte Gruppe im selben Google-Konto, etwa für ein Arbeitsprofil, gib ihm einen anderen Namen, zum Beispiel Konode Arbeit."
+  },
+  "opt_gdrive_folder_pinned": {
+    "message": "Dieses Gerät synchronisiert in den Drive-Ordner mit der ID $ID$. Um stattdessen einen Ordner über seinen Namen zu verwenden, gib den Namen ein.",
+    "placeholders": {
+      "id": {
+        "content": "$1",
+        "example": "1AbCdEfGhIjKlMnOpQrStUv"
+      }
+    }
+  },
+  "opt_gdrive_folder_moving": {
+    "message": "Nach dem Speichern synchronisiert dieses Gerät in $FOLDER$. Der aktuelle Ordner bleibt unverändert in deinem Drive, samt Wiederherstellungspunkten, und deine anderen Geräte synchronisieren weiter dorthin, bis du den Ordner auch auf ihnen änderst.",
+    "placeholders": {
+      "folder": {
+        "content": "$1",
+        "example": "Konode Work"
+      }
+    }
+  },
+  "onb_gdrive_folders_found": {
+    "message": "Schon in deinem Drive:"
   },
   "opt_optional": {
     "message": "(optional)"
-  },
-  "opt_drive_folder_placeholder": {
-    "message": "Leer lassen, dann wird automatisch ein Ordner „Konode“ erstellt"
   },
   "opt_region_label": {
     "message": "Region"

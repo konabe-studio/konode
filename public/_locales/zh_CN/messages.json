@@ -800,14 +800,35 @@
       }
     }
   },
-  "opt_drive_folder_label": {
-    "message": "云端硬盘文件夹 ID"
+  "opt_gdrive_folder_label": {
+    "message": "云端硬盘中的文件夹"
+  },
+  "opt_gdrive_folder_hint": {
+    "message": "使用同一文件夹的设备会彼此同步。若要在同一 Google 账号中保留单独的一组（例如用于工作配置文件），请换一个名称，例如 Konode 工作。"
+  },
+  "opt_gdrive_folder_pinned": {
+    "message": "此设备同步到 ID 为 $ID$ 的云端硬盘文件夹。如需改为按名称使用文件夹，请输入名称。",
+    "placeholders": {
+      "id": {
+        "content": "$1",
+        "example": "1AbCdEfGhIjKlMnOpQrStUv"
+      }
+    }
+  },
+  "opt_gdrive_folder_moving": {
+    "message": "保存后，此设备将同步到 $FOLDER$。当前文件夹会原样保留在您的云端硬盘中，包括其中的还原点；在您的其他设备上也更改文件夹之前，它们会继续同步到当前文件夹。",
+    "placeholders": {
+      "folder": {
+        "content": "$1",
+        "example": "Konode Work"
+      }
+    }
+  },
+  "onb_gdrive_folders_found": {
+    "message": "您的云端硬盘中已有："
   },
   "opt_optional": {
     "message": "(可选)"
-  },
-  "opt_drive_folder_placeholder": {
-    "message": "留空以自动创建一个 “Konode” 文件夹"
   },
   "opt_region_label": {
     "message": "地区"

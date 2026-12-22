@@ -369,6 +369,12 @@ export interface BackendConfig {
   enabled: boolean;
   // Google Drive
   gdrive?: {
+    // The name of the folder at the top of the Drive, default "Konode" (#139). Found and
+    // created by name, so every device that gives the same name lands in the same group.
+    folder?: string;
+    // A folder pinned by its id: the "Drive Folder ID" field of builds before #139, still
+    // honoured (it wins over `folder`) so a device that set one keeps its folder. No longer
+    // typed anywhere; entering a folder name replaces it.
     folderId?: string;
   };
   // WebDAV (Nextcloud, pCloud, Synology, etc.)
