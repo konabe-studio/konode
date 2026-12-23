@@ -226,10 +226,15 @@ export interface CreatedRecord {
  * export read the peer's date in place of the browser's for as long as the bookmark is the one
  * the merge made. Local-only, by local id; `url` is what it was created under, so a URL edit
  * ends it, and a bookmark added again by hand is a new id with its own date.
+ *
+ * A FOLDER a merge created has one too, without `url`: Step D prunes a folder a peer recorded
+ * deleting only when the folder is not newer than the record, and a folder made again from a
+ * file read before the deletion (or from a stale peer's) looked newer and stayed as an empty
+ * shell. It ends when the id is no longer a folder here. A folder made here by hand has none.
  */
 export interface MergeDateRecord {
   id: string;
-  url: string;
+  url?: string;      // absent for a folder
   dateAdded: number; // epoch ms, the peer's
   at: number;        // epoch ms, when the merge created it; the record expires with the tombstone TTL
 }

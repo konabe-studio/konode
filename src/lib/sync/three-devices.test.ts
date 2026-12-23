@@ -1290,6 +1290,12 @@ describe("Prefer Remote with a stale third device", () => {
     return log.some((e) => /did not keep/.test(e.detail ?? ""));
   }
 
+  /** Wait for the clock to move on, so the next step happens strictly after the last one. */
+  async function later(): Promise<void> {
+    const t = Date.now();
+    while (Date.now() <= t) await new Promise((r) => setTimeout(r, 1));
+  }
+
   /**
    * The report's group: A (the main browser, Last Write Wins) with folders x, y and z, B on
    * `strategy`, and with `stale` a third device C that syncs while seeding and never again,
@@ -1375,4 +1381,34 @@ describe("Prefer Remote with a stale third device", () => {
       await at(d, async () => { expect(await barLayout(), d.label).toBe(SEEDED); });
     }
   });
+
+  it.each(["lww", "prefer-remote"] as const)(
+    "on %s, takes a folder a merge made from a file read before the peer deleted it",
+    async (strategy) => {
+      // The copy-date race, for the folder: B reads A's file while it still lists y, after A
+      // deleted y. The bookmarks carry A's date (MergeDateRecord), but the folder carried the
+      // moment of the copy, newer than A's record, so it outlived the deletion as a shell.
+      const A = newDevice("A", 1000);
+      const B = newDevice("B", 2000);
+      await switchStrategy(B, strategy);
+      await at(A, async () => {
+        const y = await addFolder("y");
+        for (let i = 3; i < 6; i++) await add(`y${i}`, site(i), y);
+        await add("loose", site(9));
+      });
+      await cycle(A);
+      await at(A, async () => { await delFolder("y"); });
+      await later();
+
+      await cycle(B);
+      await at(B, async () => { expect(await barLayout()).toBe("y[3,4,5]"); });
+      await cycle(A, B, A, B);
+      for (const d of [A, B]) {
+        await at(d, async () => {
+          expect(await barLayout(), d.label).toBe("");
+          expect(await urlsHere(), d.label).toEqual([site(9)]);
+        });
+      }
+    },
+  );
 });

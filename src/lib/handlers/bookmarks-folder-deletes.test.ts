@@ -127,6 +127,45 @@ describe("a folder emptied by a peer's deletions (#26)", () => {
     expect(await barFolders()).toEqual(["Work"]);
   });
 
+  it("goes when a merge made it from a file written before the peer deleted it", async () => {
+    // The copy-date race for a folder (an email report, 2026-12-23): the folder came from a
+    // file read before the deletion, or from a stale peer's, so the moment of the copy is
+    // newer than the record. It counts from the peer's date, as the bookmarks in it do.
+    const savedAt = Date.now() - 24 * 60 * 60 * 1000;
+    await importBookmarks(payload([{
+      id: "p-work", parentId: "1", title: "Work", dateAdded: savedAt,
+      children: [{ id: "p-a", parentId: "p-work", title: "A", url: "https://a.com", dateAdded: savedAt }],
+    }]), "merge", "lww");
+    expect(await barFolders()).toEqual(["Work"]);
+
+    const deletedAt = Date.now() - 60_000;
+    await importBookmarks(payload([], {
+      tombstones: [{ url: "https://a.com", deletedAt }],
+      folderDeletes: [{ path: ["bar", "Work"], at: deletedAt }],
+    }), "merge", "lww");
+
+    expect(await barFolders()).toEqual([]);
+  });
+
+  it("still keeps a folder made here after the record, though a merge filled it", async () => {
+    // Made here by hand, the folder is this device's own; a merge that puts the peer's
+    // bookmarks in it reuses it and does not date it by the peer.
+    await folderWith("Work", []);
+    const savedAt = Date.now() - 24 * 60 * 60 * 1000;
+    await importBookmarks(payload([{
+      id: "p-work", parentId: "1", title: "Work", dateAdded: savedAt,
+      children: [{ id: "p-a", parentId: "p-work", title: "A", url: "https://a.com", dateAdded: savedAt }],
+    }]), "merge", "lww");
+
+    const deletedAt = Date.now() - 60_000;
+    await importBookmarks(payload([], {
+      tombstones: [{ url: "https://a.com", deletedAt }],
+      folderDeletes: [{ path: ["bar", "Work"], at: deletedAt }],
+    }), "merge", "lww");
+
+    expect(await barFolders()).toEqual(["Work"]);
+  });
+
   it("does not let a peer's record touch a folder its tombstones did not empty", async () => {
     await folderWith("Empty on purpose", []);
 

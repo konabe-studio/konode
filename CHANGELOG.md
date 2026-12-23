@@ -28,7 +28,8 @@ All notable changes to Konode. Format loosely follows
 - **A bookmark you deleted could come back.** If another device was copying it from this one
   at about the moment you deleted it, the copy counted as newer than your deletion: the
   bookmark returned here and stayed on the other device. A copy now counts from when the
-  bookmark was first added, so your deletion wins on both.
+  bookmark was first added, so your deletion wins on both. The same goes for a folder copied
+  that way: it no longer stays behind on the other device.
 - **Prefer Remote keeps a folder you deleted on another device deleted.** With a second
   browser on Prefer Remote, a folder you deleted on your main browser could come back on the
   second one, and from there on the main browser too. Clearing the second browser first did

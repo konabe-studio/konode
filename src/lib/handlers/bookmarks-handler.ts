@@ -453,20 +453,21 @@ function withAppearance(tree: SyncBookmark[], appeared: Map<string, number>): Sy
   return tree.map(walk);
 }
 
-// ─── Merge dates (the peer's date for a bookmark a merge created, see MergeDateRecord) ──
+// ─── Merge dates (the peer's date for a bookmark or folder a merge created, see MergeDateRecord) ──
 
 /** The records still worth holding: the newest per id, younger than the tombstone TTL (no
  *  deletion older than that is left to compare against), and, given the tree, only for a
- *  bookmark still here under the URL the merge created it with. */
+ *  bookmark still here under the URL the merge created it with, or a folder still here. */
 export function gcMergeDates(list: MergeDateRecord[], tree?: SyncBookmark[]): MergeDateRecord[] {
   const cutoff = Date.now() - TOMBSTONE_TTL_MS;
+  // id → the canonical URL, or "" for a folder (a bookmark's key is never empty).
   const here = tree
-    ? new Map(flattenNodes(tree).filter((n) => n.url).map((n) => [n.id, canonicalUrlKey(n.url as string)]))
+    ? new Map(flattenNodes(tree).map((n) => [n.id, n.url ? canonicalUrlKey(n.url) : ""]))
     : undefined;
   const byId = new Map<string, MergeDateRecord>();
   for (const r of list) {
     if (r.at < cutoff) continue;
-    if (here && here.get(r.id) !== canonicalUrlKey(r.url)) continue;
+    if (here && here.get(r.id) !== (r.url === undefined ? "" : canonicalUrlKey(r.url))) continue;
     const held = byId.get(r.id);
     if (!held || r.at > held.at) byId.set(r.id, r);
   }
@@ -486,16 +487,15 @@ function addedAt(n: SyncBookmark, mergeDates: Map<string, number>): number {
   return peer !== undefined && peer < own ? peer : own;
 }
 
-/** The tree with each bookmark a merge made carrying the peer's date, the one a deletion is
- *  compared against, instead of the moment of the copy. */
+/** The tree with each bookmark and folder a merge made carrying the peer's date, the one a
+ *  deletion is compared against, instead of the moment of the copy. A folder's matters to a
+ *  device that copies it from here: that device dates its copy by what it reads. */
 function withMergeDates(tree: SyncBookmark[], mergeDates: Map<string, number>): SyncBookmark[] {
   if (!mergeDates.size) return tree;
   const walk = (n: SyncBookmark): SyncBookmark => {
-    if (n.url) {
-      const at = addedAt(n, mergeDates);
-      return at !== n.dateAdded ? { ...n, dateAdded: at } : n;
-    }
-    return n.children ? { ...n, children: n.children.map(walk) } : n;
+    const at = addedAt(n, mergeDates);
+    const dated = at !== n.dateAdded ? { ...n, dateAdded: at } : n;
+    return n.children ? { ...dated, children: n.children.map(walk) } : dated;
   };
   return tree.map(walk);
 }
@@ -1904,6 +1904,13 @@ async function mergeBookmarks(
             title: node.title,
           })).id;
           claimedFolders.add(folderId);
+          // Dated by the peer, like a bookmark: Step D holds a folder against a peer's record
+          // of deleting it, and the moment of this create is newer than a deletion made after
+          // the file it came from was written. Such a folder outlived the deletion as a shell.
+          const madeAt = Date.now();
+          if (node.dateAdded > 0 && node.dateAdded < madeAt) {
+            newMergeDates.push({ id: folderId, dateAdded: node.dateAdded, at: madeAt });
+          }
         }
         return folderId;
       };
@@ -2015,13 +2022,21 @@ async function mergeBookmarks(
   //      the folder on purpose, and emptying it is not the same thing as deleting it.
   //    Bottom-up: removing an empty folder can empty its parent, so the parent is queued
   //    with the same reason and has to meet the same test. ──
+  // The peer's date for each folder a merge made, this one's included (see MergeDateRecord).
+  const folderDates = new Map(mergeDates);
+  for (const r of newMergeDates) if (r.url === undefined) folderDates.set(r.id, r.dateAdded);
   const peerDeletedFolder = async (id: string, dateAdded: number | undefined): Promise<boolean> => {
     if (!logs.folderDeletes.remote.length) return false;
     const path = await folderPath(id);
     if (!path) return false;
     // A folder created here after the peer's deletion is a different folder that happens to
-    // share the path, and it stays.
-    return logs.folderDeletes.remote.some((r) => pathWithin(path, r.path) && (dateAdded ?? 0) <= r.at);
+    // share the path, and it stays. One a merge made counts from the date of the folder it was
+    // copied from: made again from a file read before the deletion, or from a stale peer's,
+    // it is the folder that was deleted.
+    const own = dateAdded ?? 0;
+    const peer = folderDates.get(id);
+    const since = peer !== undefined && peer < own ? peer : own;
+    return logs.folderDeletes.remote.some((r) => pathWithin(path, r.path) && since <= r.at);
   };
   // A third kind: a folder an EARLIER merge emptied here and had to leave standing, because
   // the peer had not recorded deleting it then (see KeptShellRecord). Nothing in this merge
