@@ -1411,4 +1411,34 @@ describe("Prefer Remote with a stale third device", () => {
       }
     },
   );
+
+  it("lets a re-add reach a device whose merge-made copy a deletion took (#41's rule)", async () => {
+    // B copies u from A's file read after A deleted it; A's deletion then takes the copy, and
+    // D adds u again after the deletion. #41's rule saw "created, gone, nobody deleted it
+    // since" (the deletion is older than the create), logged that the browser did not keep u
+    // and never took D's re-add.
+    const A = newDevice("A", 1000);
+    const B = newDevice("B", 2000);
+    const D = newDevice("D", 3000);
+    await at(A, async () => {
+      await add("U", site(0));
+      await add("Keep", site(1));
+    });
+    await cycle(A);
+    await at(A, async () => { await del(site(0)); });
+    await later();
+    await at(D, async () => { await add("U again", site(0)); });
+    await later();
+
+    await cycle(B);
+    await at(B, async () => { expect(await urlsHere()).toContain(site(0)); });
+    await cycle(A, B);
+    await at(B, async () => { expect(await urlsHere()).not.toContain(site(0)); });
+
+    await cycle(D, B, A, B);
+    for (const d of [A, B, D]) {
+      await at(d, async () => { expect(await urlsHere(), d.label).toEqual([site(0), site(1)]); });
+    }
+    await at(B, async () => { expect(await saysNotKept()).toBe(false); });
+  });
 });

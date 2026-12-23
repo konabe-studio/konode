@@ -1601,6 +1601,18 @@ async function mergeBookmarks(
         logger.error("Bookmark delete (tombstone)", err);
       }
     }
+    // A bookmark an earlier merge created that a peer's deletion just took here was kept as
+    // given: it was found under the URL it was created with. Left on record, #41's rule in the
+    // fold read it as a create the browser dropped whenever the deletion was OLDER than the
+    // create (a copy from a file read before the deletion, which the peer's date lets Step A
+    // take), logged that the browser did not keep it, and refused a later re-add from a peer.
+    for (const key of removedKeys) {
+      const rec = created.get(key);
+      if (rec && typeof rec.kept !== "string") {
+        created.delete(key);
+        createdDirty = true;
+      }
+    }
     if (approved) {
       logger.event("mergeBookmarks", `Applied ${removed} bookmark deletions you approved (over the ${pct}% guard).`);
     }
