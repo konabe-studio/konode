@@ -82,6 +82,12 @@ export interface Tombstone {
   // among them are caught on the way out instead, by the rule that we never publish a
   // tombstone for a URL we still hold.
   own?: boolean;
+  // On a record of our own: the newest deletion of the same URL a PEER published. Local-only,
+  // like `own`. Ownership is sticky when two records of one URL fold, so without it a peer's
+  // deletion of a URL we deleted as well would vanish into ours, and Prefer Remote, which
+  // honours other devices' deletions and not this one's, could not see it (a stale peer then
+  // handed the bookmark back). A record that is not ours needs none: its `deletedAt` is it.
+  peerAt?: number;
 }
 
 // A move marker: a URL was last (re)placed into its folder at `at`. Lets bookmark

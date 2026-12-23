@@ -243,6 +243,46 @@ describe("importBookmarks — merge", () => {
     expect(await localUrls()).toEqual(["https://a.com", "https://b.com"]);
   });
 
+  // Prefer Remote honours every other device's deletions, not only the merged peer's: a stale
+  // peer still listing a bookmark that another peer deleted must not hand it back. The other
+  // peer's deletion is in the log this device holds, folded in by an earlier merge.
+  it("prefer-remote does not take back from one peer what another peer deleted", async () => {
+    const deletedAt = Date.now() - 60_000;
+    await setTombstones([{ url: "https://b.com", deletedAt, own: false }]);
+    await importBookmarks(
+      payload([link("A", "https://a.com"), link("B", "https://b.com", deletedAt - 60_000)]),
+      "merge",
+      "prefer-remote"
+    );
+    expect(await localUrls()).toEqual(["https://a.com"]);
+  });
+
+  it("prefer-remote does when this device deleted it too, after the other peer", async () => {
+    // Ownership is sticky in the fold, so this is one record that counts as ours.
+    const peerAt = Date.now() - 60_000;
+    await setTombstones([{ url: "https://b.com", deletedAt: peerAt + 30_000, own: true, peerAt }]);
+    await importBookmarks(
+      payload([link("B", "https://b.com", peerAt - 60_000)]),
+      "merge",
+      "prefer-remote"
+    );
+    expect(await localUrls()).toEqual([]);
+  });
+
+  it("prefer-remote takes an add from one peer that is newer than another peer's deletion", async () => {
+    const deletedAt = Date.now() - 60_000;
+    await setTombstones([{ url: "https://b.com", deletedAt, own: false }]);
+    await importBookmarks(payload([link("B", "https://b.com", deletedAt + 30_000)]), "merge", "prefer-remote");
+    expect(await localUrls()).toEqual(["https://b.com"]);
+  });
+
+  it("prefer-remote still takes back what only this device deleted", async () => {
+    const deletedAt = Date.now() - 60_000;
+    await setTombstones([{ url: "https://b.com", deletedAt, own: true }]);
+    await importBookmarks(payload([link("B", "https://b.com", deletedAt - 60_000)]), "merge", "prefer-remote");
+    expect(await localUrls()).toEqual(["https://b.com"]);
+  });
+
   it("preserves folders and reuses a same-title folder on re-merge (no duplicate)", async () => {
     const p = payload([folder("Work", [link("W", "https://work.com")])]);
     await importBookmarks(p, "merge", "lww");

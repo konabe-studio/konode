@@ -16,6 +16,7 @@ import {
 } from "@/lib/utils/storage";
 import type {
   BookmarkPayload,
+  ConflictStrategy,
   DataType,
   IBackend,
   ListedFile,
@@ -1252,6 +1253,126 @@ describe("an unchanged peer file is not downloaded again (#96)", () => {
     await cycle(A, B, C, A, B, C);
     for (const d of [A, B, C]) {
       await at(d, async () => { expect(await urlsHere()).toEqual([site(0), site(1), site(3), site(4)].sort()); });
+    }
+  });
+});
+
+// ─── Prefer Remote and a stale third file (email report, 2026-12-23) ─────────
+
+describe("Prefer Remote with a stale third device", () => {
+  /** Switch `d`'s conflict strategy, the way Settings does. */
+  async function switchStrategy(d: Device, strategy: ConflictStrategy): Promise<void> {
+    await at(d, async () => {
+      d.settings = { ...d.settings, conflict_strategy: strategy };
+      await d.engine.updateSettings(d.settings);
+    });
+  }
+
+  /** The bar's folders with the site numbers in each, sorted: "x[0,1,2] y[3,4,5] z[6,7,8]".
+   *  An empty shell shows as `y[]`. */
+  async function barLayout(): Promise<string> {
+    const out: string[] = [];
+    for (const c of await chrome.bookmarks.getChildren("1")) {
+      if (c.url) continue;
+      const kids = await chrome.bookmarks.getChildren(c.id);
+      out.push(`${c.title}[${kids.filter((k) => k.url).map((k) => /site(\d+)\./.exec(k.url as string)?.[1]).join(",")}]`);
+    }
+    return out.sort().join(" ");
+  }
+
+  const SEEDED = "x[0,1,2] y[3,4,5] z[6,7,8]";
+  const AFTER = "r[20] x[0,1,2] z[6,7,8]";
+  const AFTER_URLS = [...sites(0, 3), ...sites(6, 9), site(20)].sort();
+
+  /** The Activity line #41's rule writes when it decides the browser dropped a create. */
+  async function saysNotKept(): Promise<boolean> {
+    const log = ((await chrome.storage.local.get(KEYS.AUDIT_LOG))[KEYS.AUDIT_LOG] ?? []) as Array<{ detail?: string }>;
+    return log.some((e) => /did not keep/.test(e.detail ?? ""));
+  }
+
+  /**
+   * The report's group: A (the main browser, Last Write Wins) with folders x, y and z, B on
+   * `strategy`, and with `stale` a third device C that syncs while seeding and never again,
+   * so its file goes on listing y (an old install, a browser tried once, a device switched off).
+   */
+  async function xyzGroup(strategy: ConflictStrategy, stale: boolean): Promise<{ A: Device; B: Device; C: Device | null }> {
+    const A = newDevice("A", 1000);
+    const B = newDevice("B", 2000);
+    const C = stale ? newDevice("C", 3000) : null;
+    await switchStrategy(B, strategy);
+    await at(A, async () => {
+      let i = 0;
+      for (const f of ["x", "y", "z"]) {
+        const id = await addFolder(f);
+        for (let k = 0; k < 3; k++, i++) await add(`${f}${k}`, site(i), id);
+      }
+    });
+    await cycle(...(C ? [A, B, C, A, B] : [A, B, A, B]));
+    for (const d of C ? [A, B, C] : [A, B]) {
+      await at(d, async () => { expect(await barLayout(), d.label).toBe(SEEDED); });
+    }
+    return { A, B, C };
+  }
+
+  /** A deletes y the way Chromium's UI does and adds r, then B and A sync in turns, B first.
+   *  Every one of B's four syncs must leave B without y, shell included. */
+  async function deleteYOnA(A: Device, B: Device): Promise<void> {
+    await at(A, async () => {
+      await delFolder("y");
+      await add("r0", site(20), await addFolder("r"));
+    });
+    await cycle(A);
+    for (let n = 1; n <= 4; n++) {
+      await cycle(B);
+      await at(B, async () => { expect(await barLayout(), `B after its sync ${n}`).toBe(AFTER); });
+      expect(filedUrls(B), `B's file after its sync ${n}`).toEqual(AFTER_URLS);
+      await cycle(A);
+    }
+    await at(A, async () => { expect(await barLayout()).toBe(AFTER); });
+    await at(B, async () => { expect(await saysNotKept()).toBe(false); });
+  }
+
+  it("keeps y off B, shell included, when C's stale file still lists it", async () => {
+    // Before the fix: Prefer Remote honoured only the deletions of the peer being merged, so
+    // after A's merge took y, C's merge put y's bookmarks back; the next sync took them again
+    // and left an empty y for good, because the folder the merge made again was dated by the
+    // copy, after A's record of deleting it.
+    const { A, B } = await xyzGroup("prefer-remote", true);
+    await deleteYOnA(A, B);
+  });
+
+  it("keeps y off B when B deleted everything first", async () => {
+    // The report's second order. B's own deletions do not leave B on Prefer Remote, so x and
+    // z come back from A; y must not come back from C. B's own record of deleting y and A's
+    // fold into one entry that counts as B's, which hid A's deletion from the rule.
+    const { A, B } = await xyzGroup("prefer-remote", true);
+    await at(B, async () => {
+      for (const f of ["x", "y", "z"]) await delFolder(f);
+      expect(await barLayout()).toBe("");
+    });
+    await deleteYOnA(A, B);
+  });
+
+  it.each([
+    ["two devices on Prefer Remote", "prefer-remote", false],
+    ["Last Write Wins with the stale third", "lww", true],
+    ["two devices on Last Write Wins", "lww", false],
+  ] as const)("is unchanged for %s", async (_name, strategy, stale) => {
+    const { A, B } = await xyzGroup(strategy, stale);
+    await deleteYOnA(A, B);
+  });
+
+  it("still undoes B's own deletion from A on Prefer Remote", async () => {
+    // The mirror the reporter expects: what B deletes comes back while A still has it, and
+    // A, on Last Write Wins, loses nothing.
+    const { A, B } = await xyzGroup("prefer-remote", true);
+    await at(B, async () => {
+      await delFolder("y");
+      await del(site(0));
+    });
+    await cycle(B, A, B, A);
+    for (const d of [A, B]) {
+      await at(d, async () => { expect(await barLayout(), d.label).toBe(SEEDED); });
     }
   });
 });

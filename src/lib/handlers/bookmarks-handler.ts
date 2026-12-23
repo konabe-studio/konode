@@ -227,20 +227,41 @@ export function asForeignTombstones(list: Tombstone[]): Tombstone[] {
   return list.map((t) => ({ url: t.url, deletedAt: t.deletedAt, own: false }));
 }
 
+/** When a PEER deleted the URL, as far as this record knows: a peer's record is that deletion,
+ *  and one of ours carries the newest peer deletion folded into it (`Tombstone.peerAt`). */
+function peerDeletedAt(t: Tombstone): number | undefined {
+  return isOwnTombstone(t) ? t.peerAt : t.deletedAt;
+}
+
 export function gcTombstones(list: Tombstone[]): Tombstone[] {
   const cutoff = Date.now() - TOMBSTONE_TTL_MS;
-  const byUrl = new Map<string, { deletedAt: number; own: boolean }>();
+  const byUrl = new Map<string, { deletedAt: number; own: boolean; peerAt: number }>();
   for (const t of list) {
     if (t.deletedAt < cutoff) continue;
     const held = byUrl.get(t.url);
     // Newest time wins, and ownership is sticky: our own deletion of a URL a peer also
-    // deleted stays ours, whichever copy carries the later timestamp.
+    // deleted stays ours, whichever copy carries the later timestamp. The peer's deletion is
+    // kept beside it, since Prefer Remote tells the two apart.
+    const peer = peerDeletedAt(t) ?? 0;
     byUrl.set(t.url, {
       deletedAt: Math.max(held?.deletedAt ?? 0, t.deletedAt),
       own: (held?.own ?? false) || isOwnTombstone(t),
+      peerAt: Math.max(held?.peerAt ?? 0, peer >= cutoff ? peer : 0),
     });
   }
-  return [...byUrl].map(([url, { deletedAt, own }]) => ({ url, deletedAt, own }));
+  return [...byUrl].map(([url, { deletedAt, own, peerAt }]) =>
+    own && peerAt > 0 ? { url, deletedAt, own, peerAt } : { url, deletedAt, own });
+}
+
+/** url → the newest deletion of it a PEER made, from the log this device holds (see
+ *  `Tombstone.peerAt`). This device's own deletions are not in it. */
+export function toPeerDeletedMap(list: Tombstone[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const t of list) {
+    const at = peerDeletedAt(t);
+    if (at !== undefined) m.set(t.url, Math.max(m.get(t.url) ?? 0, at));
+  }
+  return m;
 }
 
 export function mergeTombstoneLists(a: Tombstone[], b: Tombstone[]): Tombstone[] {
@@ -1401,6 +1422,9 @@ async function mergeBookmarks(
 
   const localDel = canonMap(toDeletedMap(logs.tombstones.local));
   const remoteDel = canonMap(toDeletedMap(logs.tombstones.remote));
+  // The part of `localDel` other devices made: what earlier merges folded in from every peer.
+  // Prefer Remote honours these and not this device's own (see suppressedByDeletion).
+  const peerDel = canonMap(toPeerDeletedMap(logs.tombstones.local));
   const localMoveAt = canonMap(toMoveMap(logs.moves.local));
   const remoteMoveAt = canonMap(toMoveMap(logs.moves.remote));
   const localTitleAt = toTitleMap(logs.titles.local);
@@ -1629,7 +1653,18 @@ async function mergeBookmarks(
     const lAt = newest(localDel, keys);
     const rAt = newest(remoteDel, keys);
     if (strategy === "prefer-local") return lAt !== undefined;   // honor only our deletions
-    if (strategy === "prefer-remote") return rAt !== undefined;  // honor the peer's deletions
+    if (strategy === "prefer-remote") {
+      // Every other device's deletions, and not this one's: what is deleted here comes back
+      // while a peer still has it. The peer being merged is one of those devices, but not the
+      // only one. Honouring its log alone let the next peer in line, a stale file that still
+      // lists the bookmark (an old install, a device switched off), hand back what another
+      // peer deleted, which is the case the fold of every peer's log exists for (an email
+      // report, 2026-12-23). Those are held to Last Write Wins, as Settings says: an add on
+      // this peer newer than the deletion wins.
+      if (rAt !== undefined) return true;
+      const pAt = newest(peerDel, keys);
+      return pAt !== undefined && pAt >= (remoteAdd.get(key) ?? 0);
+    }
     const newestDel = Math.max(lAt ?? 0, rAt ?? 0);              // lww
     return newestDel > 0 && newestDel >= (remoteAdd.get(key) ?? 0);
   };

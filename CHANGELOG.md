@@ -29,6 +29,15 @@ All notable changes to Konode. Format loosely follows
   at about the moment you deleted it, the copy counted as newer than your deletion: the
   bookmark returned here and stayed on the other device. A copy now counts from when the
   bookmark was first added, so your deletion wins on both.
+- **Prefer Remote keeps a folder you deleted on another device deleted.** With a second
+  browser on Prefer Remote, a folder you deleted on your main browser could come back on the
+  second one, and from there on the main browser too. Clearing the second browser first did
+  not help. It happened when the sync folder still held the file of a device that no longer
+  syncs (an old install, a browser you tried once, a computer that is switched off) and that
+  file still listed the folder. Prefer Remote now applies every other device's deletions the
+  way Last Write Wins does, as Settings says, so an old file can no longer hand them back.
+  What you delete on the Prefer Remote browser itself still comes back while another device
+  has it, as before.
 - **A brand-new, empty GitHub repository works as it is.** **Test connection** failed on a
   private repository created on GitHub without a README, with "Branch 'main' doesn't exist
   in owner/repo. Its default branch is 'main'." Until now the way around it was to add a
