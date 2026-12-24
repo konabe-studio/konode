@@ -212,6 +212,24 @@ describe("locale_bcp47", () => {
   });
 });
 
+describe("extension_description", () => {
+  it("stays within Chrome's 132-character limit in every language", () => {
+    // The manifest's description is the store summary: the Web Store shows it, and Edge
+    // Add-ons takes its short description from the package with no field to override it.
+    // Chrome documents 132 characters as the most it may be, the strictest of the three
+    // stores (AMO allows 250), and naming the storage backends keeps this string close to
+    // that edge in every language. Counted in code points, so a Chinese character is one.
+    const tooLong: string[] = [];
+    for (const lang of languages) {
+      const message = catalogue(lang).extension_description?.message;
+      if (message === undefined) continue;
+      const length = [...message].length;
+      if (length > 132) tooLong.push(`${lang}: ${length} characters`);
+    }
+    expect(tooLong).toEqual([]);
+  });
+});
+
 describe.each(languages.filter((l) => l !== "en"))("the %s catalogue", (lang) => {
   const other = catalogue(lang);
 

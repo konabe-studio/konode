@@ -8,8 +8,8 @@
     "description": "The extension's name. This IS the Chrome Web Store listing title, so it carries the search terms people actually type: bookmark, tab, sync. Keep 'Konode' first and keep the whole thing under 45 characters. Translate the part after the bar into what someone would search for in your language; leave 'Konode' alone, it is the product name."
   },
   "extension_description": {
-    "message": "Privacy-first browser sync to your own storage: Google Drive, WebDAV, GitHub.",
-    "description": "Shown in the browser's extension list, and used as the store summary when the listing does not override it."
+    "message": "Sync bookmarks, tabs, history, and extensions to storage you own: Google Drive, Dropbox, GitHub, WebDAV, or S3. Optional encryption.",
+    "description": "Shown in the browser's extension list, and used as the store summary when the listing does not override it (Edge always takes it from here). At most 132 characters, Chrome's limit. Keep the storage names as they are, and add no others: a list of brand names reads as keyword stuffing to the stores."
   },
   "datatype_bookmarks": {
     "message": "Bookmarks",

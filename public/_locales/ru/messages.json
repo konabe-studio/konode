@@ -6,7 +6,7 @@
     "message": "Konode | Синхронизация закладок и вкладок"
   },
   "extension_description": {
-    "message": "Приватная синхронизация браузера с вашим собственным хранилищем: Google Drive, WebDAV, GitHub."
+    "message": "Синхронизация закладок, вкладок, истории и расширений в ваше хранилище: Google Drive, Dropbox, GitHub, WebDAV, S3. Можно шифровать."
   },
   "datatype_bookmarks": {
     "message": "Закладки"

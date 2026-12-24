@@ -3,7 +3,7 @@
     "message": "zh-CN"
   },
   "extension_description": {
-    "message": "隐私优先的浏览器同步，支持同步至个人存储空间：Google Drive、WebDAV、GitHub。"
+    "message": "将书签、标签页、历史记录和扩展同步到你自己的存储空间：Google Drive、Dropbox、GitHub、WebDAV 或 S3。可选加密。"
   },
   "datatype_bookmarks": {
     "message": "书签"

@@ -6,7 +6,7 @@
     "message": "Konode | Privater Lesezeichen- und Tab-Sync"
   },
   "extension_description": {
-    "message": "Datenschutzfreundliche Browser-Synchronisierung in deinen eigenen Speicher: Google Drive, WebDAV, GitHub."
+    "message": "Lesezeichen, Tabs, Verlauf und Erweiterungen in deinen Speicher: Google Drive, Dropbox, GitHub, WebDAV, S3. Optional verschlüsselt."
   },
   "datatype_bookmarks": {
     "message": "Lesezeichen"
