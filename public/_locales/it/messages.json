@@ -809,14 +809,35 @@
       }
     }
   },
-  "opt_drive_folder_label": {
-    "message": "ID cartella di Drive"
+  "opt_gdrive_folder_label": {
+    "message": "Cartella in Drive"
+  },
+  "opt_gdrive_folder_hint": {
+    "message": "I dispositivi che usano la stessa cartella si sincronizzano tra loro. Per tenere un gruppo separato nello stesso account Google, per esempio per un profilo di lavoro, dagli un altro nome, come Konode Lavoro."
+  },
+  "opt_gdrive_folder_pinned": {
+    "message": "Questo dispositivo si sincronizza nella cartella di Drive con l'ID $ID$. Per usare invece una cartella in base al nome, inserisci il nome.",
+    "placeholders": {
+      "id": {
+        "content": "$1",
+        "example": "1AbCdEfGhIjKlMnOpQrStUv"
+      }
+    }
+  },
+  "opt_gdrive_folder_moving": {
+    "message": "Dopo il salvataggio, questo dispositivo si sincronizza in $FOLDER$. La cartella attuale resta nel tuo Drive così com'è, punti di ripristino compresi, e gli altri tuoi dispositivi continuano a sincronizzarsi lì finché non cambi la cartella anche su di loro.",
+    "placeholders": {
+      "folder": {
+        "content": "$1",
+        "example": "Konode Work"
+      }
+    }
+  },
+  "onb_gdrive_folders_found": {
+    "message": "Già nel tuo Drive:"
   },
   "opt_optional": {
     "message": "(facoltativo)"
-  },
-  "opt_drive_folder_placeholder": {
-    "message": "Lascia vuoto per creare automaticamente una cartella “Konode”"
   },
   "opt_region_label": {
     "message": "Regione"

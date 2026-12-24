@@ -809,14 +809,35 @@
       }
     }
   },
-  "opt_drive_folder_label": {
-    "message": "雲端硬碟資料夾 ID"
+  "opt_gdrive_folder_label": {
+    "message": "雲端硬碟中的資料夾"
+  },
+  "opt_gdrive_folder_hint": {
+    "message": "使用同一個資料夾的裝置會彼此同步。若要在同一個 Google 帳戶中保留另一個獨立的群組（例如給工作設定檔使用），請換一個名稱，例如 Konode 工作。"
+  },
+  "opt_gdrive_folder_pinned": {
+    "message": "這台裝置會同步到 ID 為 $ID$ 的雲端硬碟資料夾。若想改用名稱指定資料夾，請輸入名稱。",
+    "placeholders": {
+      "id": {
+        "content": "$1",
+        "example": "1AbCdEfGhIjKlMnOpQrStUv"
+      }
+    }
+  },
+  "opt_gdrive_folder_moving": {
+    "message": "儲存後，這台裝置會同步到 $FOLDER$。目前的資料夾會原封不動留在你的雲端硬碟中，包括其中的還原點；在你也於其他裝置上變更資料夾之前，它們會繼續同步到目前的資料夾。",
+    "placeholders": {
+      "folder": {
+        "content": "$1",
+        "example": "Konode Work"
+      }
+    }
+  },
+  "onb_gdrive_folders_found": {
+    "message": "你的雲端硬碟中已有："
   },
   "opt_optional": {
     "message": "（選填）"
-  },
-  "opt_drive_folder_placeholder": {
-    "message": "留空會自動建立一個「Konode」資料夾"
   },
   "opt_region_label": {
     "message": "地區"

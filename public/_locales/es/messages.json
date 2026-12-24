@@ -800,14 +800,35 @@
       }
     }
   },
-  "opt_drive_folder_label": {
-    "message": "ID de la carpeta de Drive"
+  "opt_gdrive_folder_label": {
+    "message": "Carpeta en Drive"
+  },
+  "opt_gdrive_folder_hint": {
+    "message": "Los dispositivos que usan la misma carpeta se sincronizan entre sí. Para tener un grupo aparte en la misma cuenta de Google, por ejemplo para un perfil de trabajo, ponle otro nombre, como Konode Trabajo."
+  },
+  "opt_gdrive_folder_pinned": {
+    "message": "Este dispositivo se sincroniza con la carpeta de Drive con el ID $ID$. Para usar una carpeta por su nombre, escribe el nombre.",
+    "placeholders": {
+      "id": {
+        "content": "$1",
+        "example": "1AbCdEfGhIjKlMnOpQrStUv"
+      }
+    }
+  },
+  "opt_gdrive_folder_moving": {
+    "message": "Después de guardar, este dispositivo se sincroniza con $FOLDER$. La carpeta actual se queda en tu Drive tal como está, con sus puntos de restauración, y tus otros dispositivos se siguen sincronizando con ella hasta que cambies la carpeta también en ellos.",
+    "placeholders": {
+      "folder": {
+        "content": "$1",
+        "example": "Konode Work"
+      }
+    }
+  },
+  "onb_gdrive_folders_found": {
+    "message": "Ya en tu Drive:"
   },
   "opt_optional": {
     "message": "(opcional)"
-  },
-  "opt_drive_folder_placeholder": {
-    "message": "Déjalo en blanco para que se cree automáticamente una carpeta 'Konode'"
   },
   "opt_region_label": {
     "message": "Región"

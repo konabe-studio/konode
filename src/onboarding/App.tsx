@@ -3,6 +3,7 @@ import { sendMessage, request } from "@/lib/utils/messaging";
 import { browser } from "@/lib/utils/ext";
 import { t, tParts } from "@/lib/utils/i18n";
 import { interactiveSignIn, isDriveAuthAvailable, getStoredGDriveUser } from "@/lib/backends/gdrive-oauth";
+import { DEFAULT_DRIVE_FOLDER, driveFolderName, listDriveFolders } from "@/lib/backends/gdrive-backend";
 import {
   interactiveDropboxSignIn, isDropboxAuthAvailable, getStoredDropboxUser, DROPBOX_ORIGINS,
 } from "@/lib/backends/dropbox-oauth";
@@ -76,6 +77,11 @@ export default function OnboardingApp() {
   const [gdriveUser, setGdriveUser] = useState<{ email: string; displayName: string } | null>(null);
   const [gdriveConnecting, setGdriveConnecting] = useState(false);
   const [gdriveError, setGdriveError] = useState<string | null>(null);
+  // The Drive folder's name (#139): "" is the default, "Konode". Asked here, before the
+  // first sync, because that sync is what puts this device's data in it.
+  const [gdriveFolder, setGdriveFolder] = useState("");
+  // The folders already in this Drive that Konode made, to join with a click. Null until read.
+  const [driveFolders, setDriveFolders] = useState<string[] | null>(null);
 
   // Dropbox, the same three as Drive
   const [dropboxUser, setDropboxUser] = useState<{ email: string; displayName: string; account_id: string } | null>(null);
@@ -311,6 +317,7 @@ export default function OnboardingApp() {
         setDeviceLabel(draft.deviceLabel || detected);
         // Set directly, not through pickProvider, which would swap these very fields out.
         setProvider(draft.provider);
+        setGdriveFolder(draft.gdriveFolder);
         setGithubToken(draft.githubToken);
         setGithubRepo(draft.githubRepo);
         setGithubBranch(draft.githubBranch);
@@ -349,7 +356,7 @@ export default function OnboardingApp() {
     const id = setTimeout(() => {
       if (draftClosed.current) return;
       void saveDraft({
-        step: step as DraftStep, deviceLabel, provider,
+        step: step as DraftStep, deviceLabel, provider, gdriveFolder,
         githubToken, githubRepo, githubBranch,
         giteaUrl, giteaToken, giteaRepo, giteaBranch,
         s3Endpoint, s3Region, s3Bucket, s3AccessKeyId, s3SecretAccessKey,
@@ -358,7 +365,7 @@ export default function OnboardingApp() {
       }).catch(() => { /* a draft that cannot be written costs a retype, nothing more */ });
     }, 300);
     return () => clearTimeout(id);
-  }, [restored, step, deviceLabel, provider, githubToken, githubRepo, githubBranch,
+  }, [restored, step, deviceLabel, provider, gdriveFolder, githubToken, githubRepo, githubBranch,
     giteaUrl, giteaToken, giteaRepo, giteaBranch,
     s3Endpoint, s3Region, s3Bucket, s3AccessKeyId, s3SecretAccessKey,
     webdavUrl, webdavUser, webdavPass, ncHost, dataTypes, exclusions]);
@@ -537,8 +544,13 @@ export default function OnboardingApp() {
 
       const backends = [];
       if (backend === "gdrive") {
-        // The session (incl. refresh token) was already persisted by connectGDrive.
-        backends.push({ type: "gdrive" as const, label: "Google Drive", enabled: true, gdrive: {} });
+        // The session (incl. refresh token) was already persisted by connectGDrive. The
+        // folder is left out when it is the default, as every older build wrote it.
+        const folder = driveFolderName({ folder: gdriveFolder });
+        backends.push({
+          type: "gdrive" as const, label: "Google Drive", enabled: true,
+          gdrive: folder === DEFAULT_DRIVE_FOLDER ? {} : { folder },
+        });
       } else if (backend === "dropbox") {
         // The session was persisted by connectDropbox; the account goes into the config,
         // which the destination tag is built from.
@@ -625,6 +637,17 @@ export default function OnboardingApp() {
       }
     })();
   };
+
+  // The folders this Drive already holds, once signed in (also after a reload that found the
+  // session). A failed read only means nothing to pick from: the field still works.
+  useEffect(() => {
+    if (!gdriveUser) { setDriveFolders(null); return; }
+    let cancelled = false;
+    listDriveFolders()
+      .then((names) => { if (!cancelled) setDriveFolders(names); })
+      .catch(() => { if (!cancelled) setDriveFolders([]); });
+    return () => { cancelled = true; };
+  }, [gdriveUser]);
 
   // ─── Dropbox OAuth ─────────────────────────────────────────────────────
 
@@ -783,12 +806,37 @@ export default function OnboardingApp() {
                   {on && p.id === "gdrive" && (
                     <div style={S.authPanel} onClick={(e) => e.stopPropagation()}>
                       {gdriveUser ? (
-                        <div style={S.verifiedRow}>
-                          <CheckCircle2 size={14} color="var(--success)" />
-                          <span style={{ color: "var(--success)", fontSize: 14 }}>
-                            {gdriveUser.displayName} ({gdriveUser.email})
-                          </span>
-                        </div>
+                        <>
+                          <div style={S.verifiedRow}>
+                            <CheckCircle2 size={14} color="var(--success)" />
+                            <span style={{ color: "var(--success)", fontSize: 14 }}>
+                              {gdriveUser.displayName} ({gdriveUser.email})
+                            </span>
+                          </div>
+                          {/* The folder, before the first sync puts anything in it (#139). */}
+                          <label style={{ ...hintStyle, marginTop: 4 }} htmlFor="onb-gdrive-folder">
+                            {t("opt_gdrive_folder_label")}
+                          </label>
+                          <input id="onb-gdrive-folder" style={S.input} dir="auto" spellCheck={false}
+                            placeholder={DEFAULT_DRIVE_FOLDER}
+                            value={gdriveFolder} onChange={(e) => setGdriveFolder(e.target.value)} />
+                          {driveFolders && driveFolders.length > 0 && (
+                            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                              <span style={hintStyle}>{t("onb_gdrive_folders_found")}</span>
+                              {driveFolders.map((name) => {
+                                const picked = driveFolderName({ folder: gdriveFolder }) === name;
+                                return (
+                                  <button key={name} type="button" aria-pressed={picked}
+                                    style={{ ...S.folderChip, ...(picked ? S.folderChipPicked : {}) }}
+                                    onClick={() => setGdriveFolder(name === DEFAULT_DRIVE_FOLDER ? "" : name)}>
+                                    <bdi>{name}</bdi>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                          <div style={hintStyle}>{t("opt_gdrive_folder_hint")}</div>
+                        </>
                       ) : !DRIVE_AVAILABLE ? (
                         <div style={S.errorRow}>
                           <XCircle size={12} /> {t("onb_drive_unavailable")}
@@ -1442,6 +1490,13 @@ const S: Record<string, React.CSSProperties> = {
     display: "flex", alignItems: "center", padding: 4, borderRadius: 8,
   },
   verifiedRow: { display: "flex", alignItems: "center", gap: 6, fontSize: 12 },
+  // A Drive folder that is already there, to join with a click (#139).
+  folderChip: {
+    padding: "4px 10px", borderRadius: 999, border: "1px solid var(--border-input)",
+    background: "var(--bg-card)", color: "var(--text-primary)",
+    fontSize: 12, fontFamily: "inherit", cursor: "pointer",
+  },
+  folderChipPicked: { borderColor: "var(--accent)", background: "var(--bg-card-sel)" },
   verifyRow: { display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--text-secondary)" },
   errorRow: { display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--danger)" },
   dataList: { display: "flex", flexDirection: "column", gap: 0, marginBottom: 24,

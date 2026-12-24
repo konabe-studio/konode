@@ -5,6 +5,7 @@ import { createBackend } from "@/lib/backends/abstract-backend";
 import { normalizeRepoSlug } from "@/lib/backends/github-backend";
 import { forgeBaseUrl, normalizeForgeRepoSlug } from "@/lib/backends/gitea-backend";
 import { s3Prefix, s3Target } from "@/lib/backends/s3-backend";
+import { driveDestination } from "@/lib/backends/gdrive-backend";
 import { DROPBOX_ORIGINS } from "@/lib/backends/dropbox-oauth";
 import { createSnapshot as writeSnapshot, listSnapshots as readSnapshots, restoreSnapshot as applySnapshot, deleteSnapshot as dropSnapshot, type SnapshotMeta } from "@/lib/sync/snapshots";
 import {
@@ -1318,6 +1319,12 @@ export class SyncEngine {
         return JSON.stringify(["dropbox", cfg.dropbox?.account ?? ""]);
       case "s3":
         return JSON.stringify(["s3", s3Target(cfg.s3)?.bucketUrl ?? "", s3Prefix(cfg.s3)]);
+      case "gdrive": {
+        // The folder since #139, which lets a device move. The default folder keeps the
+        // scope it had before, so the update downloads nothing it already holds.
+        const dest = driveDestination(cfg.gdrive);
+        return JSON.stringify(dest === null ? ["gdrive"] : ["gdrive", dest]);
+      }
       default:
         return JSON.stringify([cfg.type]);
     }
@@ -1700,7 +1707,9 @@ export class SyncEngine {
     if (!cfg) return "none";
     switch (cfg.type) {
       case "gdrive":
-        return `gdrive:${cfg.gdrive?.folderId ?? "default"}`;
+        // The pinned folder id, else the folder's name (#139). The default folder stays
+        // "default", the tag every device set up before #139 already has.
+        return `gdrive:${driveDestination(cfg.gdrive) ?? "default"}`;
       case "github": {
         const g = cfg.github;
         return `github:${normalizeRepoSlug(g?.repo)}@${g?.branch ?? "main"}/${g?.path ?? "konode"}`;

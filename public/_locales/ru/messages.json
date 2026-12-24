@@ -809,14 +809,35 @@
       }
     }
   },
-  "opt_drive_folder_label": {
-    "message": "ID папки на Drive"
+  "opt_gdrive_folder_label": {
+    "message": "Папка на Drive"
+  },
+  "opt_gdrive_folder_hint": {
+    "message": "Устройства, использующие одну и ту же папку, синхронизируются друг с другом. Чтобы завести отдельную группу в том же аккаунте Google, например для рабочего профиля, дайте ей другое имя, например Konode Работа."
+  },
+  "opt_gdrive_folder_pinned": {
+    "message": "Это устройство синхронизируется с папкой на Drive с ID $ID$. Чтобы вместо этого выбрать папку по имени, введите её имя.",
+    "placeholders": {
+      "id": {
+        "content": "$1",
+        "example": "1AbCdEfGhIjKlMnOpQrStUv"
+      }
+    }
+  },
+  "opt_gdrive_folder_moving": {
+    "message": "После сохранения это устройство будет синхронизироваться с папкой $FOLDER$. Текущая папка останется на вашем Drive без изменений, вместе с точками восстановления, а другие ваши устройства будут синхронизироваться с ней, пока вы не смените папку и на них.",
+    "placeholders": {
+      "folder": {
+        "content": "$1",
+        "example": "Konode Work"
+      }
+    }
+  },
+  "onb_gdrive_folders_found": {
+    "message": "Уже на вашем Drive:"
   },
   "opt_optional": {
     "message": "(необязательно)"
-  },
-  "opt_drive_folder_placeholder": {
-    "message": "Оставьте пустым, чтобы автоматически создать папку «Konode»"
   },
   "opt_region_label": {
     "message": "Регион"

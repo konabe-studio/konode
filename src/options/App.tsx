@@ -5,6 +5,7 @@ import { t, tParts, plural, isolate, catalogueLocale } from "@/lib/utils/i18n";
 import { DORMANT_DEVICE_DAYS, isDormant, relativeTime } from "@/lib/device-activity";
 import { ENGINE_LABEL } from "@/lib/utils/browser-identity";
 import { interactiveSignIn, isDriveAuthAvailable, clearGDriveSession } from "@/lib/backends/gdrive-oauth";
+import { DEFAULT_DRIVE_FOLDER, driveDestination, driveFolderName } from "@/lib/backends/gdrive-backend";
 import {
   interactiveDropboxSignIn, isDropboxAuthAvailable, clearDropboxSession, getStoredDropboxUser, DROPBOX_ORIGINS,
 } from "@/lib/backends/dropbox-oauth";
@@ -266,6 +267,10 @@ function InfoHint({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Where settings sync in Drive (`driveDestination`), or `undefined` when not on Drive. */
+const savedDriveOf = (s: SyncSettings): string | null | undefined =>
+  s.active_backend === "gdrive" ? driveDestination(s.backends.find((b) => b.type === "gdrive")?.gdrive) : undefined;
+
 // Human-readable byte size for the transfer stat (cumulative up + down).
 const formatBytes = (n: number): string => {
   if (!n || n < 0) return "0 B";
@@ -453,6 +458,12 @@ export default function OptionsApp() {
    */
   const [savedFingerprint, setSavedFingerprint] = useState<string | null>(null);
 
+  /** Where the SAVED settings sync in Drive (`driveDestination`), or `undefined` when they
+   *  are not on Drive. Compared with the edited folder, it says that saving would move this
+   *  device to another folder, and the page says what that does before Save is clicked
+   *  (#139): the old folder stays, and the other devices stay in it. */
+  const [savedDriveDest, setSavedDriveDest] = useState<string | null | undefined>(undefined);
+
   // Per-card WebDAV credentials (and the custom URL), remembered for the session.
   // Every preset card shares the single `webdav` backend slot, so switching cards
   // must swap that slot's contents — parking the outgoing card's values here
@@ -518,6 +529,7 @@ export default function OptionsApp() {
     if (res.type === "SETTINGS") {
       setSettings(res.payload);
       setSavedFingerprint(settingsFingerprint(res.payload));
+      setSavedDriveDest(savedDriveOf(res.payload));
       setInitialPass(res.payload.encryption_passphrase ?? "");
       const dav = res.payload.backends.find((b) => b.type === "webdav")?.webdav;
       setSavedProvider(providerFromConfig(res.payload.active_backend, dav?.url, dav?.username));
@@ -1146,6 +1158,7 @@ export default function OptionsApp() {
     const dav = settings.backends.find((b) => b.type === "webdav")?.webdav;
     setSavedProvider(providerFromConfig(settings.active_backend, dav?.url, dav?.username));
     setSavedFingerprint(settingsFingerprint(settings));
+    setSavedDriveDest(savedDriveOf(settings));
     setSaving(false); setSaveOk(true);
     setTimeout(() => setSaveOk(false), 2500);
   };
@@ -1756,17 +1769,35 @@ export default function OptionsApp() {
                               <InfoHint>{scopeHint()}</InfoHint>
                             </div>
                           )}
-                          {gdriveUser && (
-                            <div className="field-group">
-                              <label className="field-label">{t("opt_drive_folder_label")} <span className="optional">{t("opt_optional")}</span></label>
-                              <input
-                                className="field-input"
-                                value={getBackend("gdrive")?.gdrive?.folderId ?? ""}
-                                onChange={(e) => updateBackend("gdrive", { gdrive: { folderId: e.target.value } })}
-                                placeholder={t("opt_drive_folder_placeholder")}
-                              />
-                            </div>
-                          )}
+                          {gdriveUser && (() => {
+                            // The folder by NAME (#139). Typing one replaces the whole gdrive
+                            // block, so a folder id pinned by an older build goes with it.
+                            const g = getBackend("gdrive")?.gdrive;
+                            const moving = savedDriveDest !== undefined && driveDestination(g) !== savedDriveDest;
+                            return (
+                              <div className="field-group">
+                                <label className="field-label">{t("opt_gdrive_folder_label")}</label>
+                                <input
+                                  className="field-input"
+                                  dir="auto"
+                                  value={g?.folder ?? ""}
+                                  onChange={(e) => updateBackend("gdrive", { gdrive: { folder: e.target.value } })}
+                                  placeholder={DEFAULT_DRIVE_FOLDER}
+                                  spellCheck={false}
+                                />
+                                <InfoHint>
+                                  {g?.folderId && <>{t("opt_gdrive_folder_pinned", g.folderId)}{" "}</>}
+                                  {t("opt_gdrive_folder_hint")}
+                                </InfoHint>
+                                {moving && (
+                                  <div className="notice-warn">
+                                    <AlertTriangle size={14} />
+                                    <div>{t("opt_gdrive_folder_moving", isolate(driveFolderName(g)))}</div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
 

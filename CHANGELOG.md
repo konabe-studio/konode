@@ -22,6 +22,18 @@ All notable changes to Konode. Format loosely follows
   in front of the server. A device whose clock is more than 15 minutes off signs with the
   server's time instead of being refused. A file whose ETag has not changed is not downloaded
   again, as on the other backends.
+- **Choose the Google Drive folder, before the first sync (#139).** Every device on one Google
+  account used to sync into the same **Konode** folder, so two browser profiles (say, home and
+  work) could not keep their data apart, and setup never asked. Setup now asks for the folder's
+  name right after you sign in to Google, shows the Konode folders already in your Drive so you
+  can join one with a click, and only then syncs. Devices that use the same folder sync with
+  each other; a different name, like **Konode Work**, starts a separate group. Under Settings →
+  Storage the **Folder in Drive** field takes a name instead of the old folder ID. Before you
+  save a new name, Settings says what happens: this device moves to the new folder and uploads
+  its data there, while the old folder stays in your Drive as it was, restore points included,
+  and your other devices keep using it until you change the folder on them too. Devices that
+  already sync into **Konode** keep doing so and upload nothing again after the update, and a
+  folder ID set in an earlier version still works.
 
 ### Fixed
 

@@ -8,7 +8,68 @@ import { clearUploadChecksums, getLastDriveFolder, setLastDriveFolder } from "@/
 const DRIVE_API = "https://www.googleapis.com/drive/v3";
 const UPLOAD_API = "https://www.googleapis.com/upload/drive/v3";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
-const KONODE_FOLDER = "Konode";
+
+/** The folder Konode syncs into when the config names none: the one every build before
+ *  #139 used, so an existing group stays where it is. */
+export const DEFAULT_DRIVE_FOLDER = "Konode";
+
+/**
+ * The name of the Drive folder a config syncs into (#139). A folder at the top of the
+ * user's Drive, found and created by its name, which is how a second browser profile on the
+ * same Google account gets a group of its own ("Konode Work") instead of joining the one
+ * every profile used to share. Blank means the default.
+ *
+ * A NAME and not a path: "/" is an ordinary character in a Drive name, and nesting groups
+ * inside each other would put every other group in the bin with the default one's folder.
+ */
+export function driveFolderName(g: BackendConfig["gdrive"] | undefined): string {
+  const name = g?.folder?.trim();
+  return name ? name : DEFAULT_DRIVE_FOLDER;
+}
+
+/**
+ * Where a Drive config writes, for the sync engine's destination tag and peer-file scope.
+ * A pinned `folderId` (the "Drive Folder ID" field of older builds) wins, as it does in
+ * `resolveFolder`. The default folder is `null`, so the tag of every device set up before
+ * #139 (`gdrive:default`) is what it was, and the update re-uploads nothing.
+ */
+export function driveDestination(g: BackendConfig["gdrive"] | undefined): string | null {
+  if (g?.folderId) return g.folderId;
+  const name = driveFolderName(g);
+  return name === DEFAULT_DRIVE_FOLDER ? null : `name:${name}`;
+}
+
+/** A value for a Drive query's single-quoted string: a backslash and a quote escaped, so a
+ *  folder named "Anna's" is a name and not the end of the query. */
+function driveQuoted(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+}
+
+/**
+ * The names of the Drive folders Konode can see, for setup to offer (#139). Under the
+ * drive.file scope that is the folders Konode created and nothing else, so each one is a
+ * folder some device of this account synced into. Duplicates of a name (two devices
+ * creating it at once) are one entry, and the default comes first.
+ */
+export async function listDriveFolders(): Promise<string[]> {
+  return withRetry(async () => {
+    const token = await getAccessToken(false);
+    const q = encodeURIComponent(`mimeType='${FOLDER_MIME}' and trashed=false`);
+    const res = await timedFetch(`${DRIVE_API}/files?q=${q}&fields=files(name)&pageSize=100`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) throw new HttpError(res.status, `Drive folder list failed: ${res.status}`);
+    const names = new Set(
+      (((await res.json()).files ?? []) as Array<{ name?: string }>)
+        .map((f) => f.name?.trim() ?? "")
+        .filter((n) => n !== "")
+    );
+    return [...names].sort((a, b) =>
+      a === DEFAULT_DRIVE_FOLDER ? -1 : b === DEFAULT_DRIVE_FOLDER ? 1 : a.localeCompare(b)
+    );
+  });
+}
 
 /** The subset of a Drive file we need in order to choose between duplicates. */
 export interface DriveFileRef {
@@ -71,16 +132,23 @@ export class GDriveBackend implements IBackend {
     return { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   }
 
+  /** The configured folder's name (#139), "Konode" unless the user chose another. */
+  private get folderName(): string {
+    return driveFolderName(this.config.gdrive);
+  }
+
   async connect(): Promise<void> {
     this.folderId = await this.ensureFolder();
-    logger.info("GDrive.connect", `Folder ID: ${this.folderId}`);
+    logger.info("GDrive.connect", `Folder "${this.folderName}", ID: ${this.folderId}`);
   }
 
   async disconnect(): Promise<void> { this.folderId = null; }
 
-  /** Every non-trashed "Konode" folder this app can see. */
+  /** Every non-trashed folder of the configured name this app can see. Anywhere in the
+   *  Drive, not only at its top, as before #139: a user who moved the folder into another
+   *  one keeps syncing into it. */
   private async findFolders(h: HeadersInit): Promise<DriveFileRef[]> {
-    const q = encodeURIComponent(`name='${KONODE_FOLDER}' and mimeType='${FOLDER_MIME}' and trashed=false`);
+    const q = encodeURIComponent(`name='${driveQuoted(this.folderName)}' and mimeType='${FOLDER_MIME}' and trashed=false`);
     // connect() runs this on every sync, and it was the one Drive call outside withRetry, so
     // a single transient 500 failed the whole cycle and put an error in the Activity log.
     return withRetry(async () => {
@@ -113,6 +181,10 @@ export class GDriveBackend implements IBackend {
    * checksums to invalidate. The key is the engine's, which is a small reach from a
    * backend; the alternative was an IBackend method threaded through the tag, for one
    * backend that needs it.
+   *
+   * Since #139 the user can also move the device on purpose, by naming another folder. The
+   * old folder is left exactly as it was, peers' files and restore points included: they
+   * may be another group's, or wanted for something else, and only this device moved.
    */
   private async noteResolvedFolder(id: string): Promise<void> {
     const previous = await getLastDriveFolder();
@@ -121,7 +193,7 @@ export class GDriveBackend implements IBackend {
     if (previous) {
       logger.warn(
         "GDrive",
-        "The Konode folder changed, re-uploading this device's files into the new one."
+        `Now syncing into the Drive folder "${this.folderName}": re-uploading this device's files there. The previous folder is left as it was.`
       );
       await clearUploadChecksums();
     }
@@ -136,15 +208,16 @@ export class GDriveBackend implements IBackend {
     if (found.length > 1) {
       logger.warn(
         "GDrive.ensureFolder",
-        `${found.length} Konode folders exist in this Drive; using the oldest. You can delete the extras.`
+        `${found.length} folders named "${this.folderName}" exist in this Drive; using the oldest. You can delete the extras.`
       );
     }
     const existing = pickCanonical(found);
     if (existing) return existing.id;
 
+    // At the top of the Drive (no `parents`), where Drive puts a new file by default.
     const create = await timedFetch(`${DRIVE_API}/files`, {
       method: "POST", headers: h,
-      body: JSON.stringify({ name: KONODE_FOLDER, mimeType: FOLDER_MIME }),
+      body: JSON.stringify({ name: this.folderName, mimeType: FOLDER_MIME }),
     });
     if (!create.ok) throw new HttpError(create.status, `Drive folder create failed: ${create.status}`);
     const created = await create.json();
@@ -159,7 +232,7 @@ export class GDriveBackend implements IBackend {
     if (winner && winner.id !== created.id) {
       logger.warn(
         "GDrive.ensureFolder",
-        "Another device created the Konode folder at the same time; using the older one. The empty duplicate can be deleted in Drive."
+        `Another device created the "${this.folderName}" folder at the same time; using the older one. The empty duplicate can be deleted in Drive.`
       );
       return winner.id;
     }
@@ -280,7 +353,7 @@ export class GDriveBackend implements IBackend {
       // A retried upload whose create response was lost can leave two files with the same
       // name. Always updating the same one keeps a single file authoritative, instead of
       // writing alternately into both and leaving peers to read whichever they pick.
-      logger.warn("GDrive", `${files.length} copies of ${name} in the Konode folder; updating the oldest.`);
+      logger.warn("GDrive", `${files.length} copies of ${name} in the "${this.folderName}" folder; updating the oldest.`);
     }
     return pickCanonical(files)?.id ?? null;
   }

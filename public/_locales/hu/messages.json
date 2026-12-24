@@ -809,14 +809,35 @@
       }
     }
   },
-  "opt_drive_folder_label": {
-    "message": "Drive mappa-azonosító"
+  "opt_gdrive_folder_label": {
+    "message": "Mappa a Drive-ban"
+  },
+  "opt_gdrive_folder_hint": {
+    "message": "Az azonos mappát használó eszközök egymással szinkronizálnak. Ha ugyanabban a Google-fiókban külön csoportot szeretnél, például egy munkahelyi profilnak, adj neki más nevet, például Konode Munka."
+  },
+  "opt_gdrive_folder_pinned": {
+    "message": "Ez az eszköz egy azonosítóval megadott Drive-mappába szinkronizál ($ID$). Ha inkább név szerint választanál mappát, írd be a nevét.",
+    "placeholders": {
+      "id": {
+        "content": "$1",
+        "example": "1AbCdEfGhIjKlMnOpQrStUv"
+      }
+    }
+  },
+  "opt_gdrive_folder_moving": {
+    "message": "Mentés után ez az eszköz ebbe a mappába szinkronizál: $FOLDER$. A jelenlegi mappa változatlanul megmarad a Drive-odban, a visszaállítási pontokkal együtt, és a többi eszközöd addig abba szinkronizál, amíg rajtuk is át nem állítod a mappát.",
+    "placeholders": {
+      "folder": {
+        "content": "$1",
+        "example": "Konode Work"
+      }
+    }
+  },
+  "onb_gdrive_folders_found": {
+    "message": "Már a Drive-odban:"
   },
   "opt_optional": {
     "message": "(nem kötelező)"
-  },
-  "opt_drive_folder_placeholder": {
-    "message": "Hagyd üresen, és a Konode létrehoz egy „Konode” mappát"
   },
   "opt_region_label": {
     "message": "Régió"

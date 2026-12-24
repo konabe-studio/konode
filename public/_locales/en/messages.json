@@ -950,16 +950,41 @@
       }
     }
   },
-  "opt_drive_folder_label": {
-    "message": "Drive Folder ID"
+  "opt_gdrive_folder_label": {
+    "message": "Folder in Drive",
+    "description": "Label of the field naming the Google Drive folder Konode syncs into (#139)."
+  },
+  "opt_gdrive_folder_hint": {
+    "message": "Devices that use the same folder sync with each other. To keep a separate group in the same Google account, for example for a work profile, give it another name, like Konode Work.",
+    "description": "Under the Drive folder field. 'Konode Work' is an example folder name: keep 'Konode', translate 'Work'."
+  },
+  "opt_gdrive_folder_pinned": {
+    "message": "This device syncs into the Drive folder with the ID $ID$. To use a folder by its name instead, enter the name.",
+    "description": "$ID$ is a Google Drive folder id that an older version of Konode let the user type. Shown before the folder hint.",
+    "placeholders": {
+      "id": {
+        "content": "$1",
+        "example": "1AbCdEfGhIjKlMnOpQrStUv"
+      }
+    }
+  },
+  "opt_gdrive_folder_moving": {
+    "message": "After you save, this device syncs into $FOLDER$. The current folder stays in your Drive as it is, restore points included, and your other devices keep syncing into it until you change the folder on them too.",
+    "description": "Warning shown before saving a new Drive folder name. $FOLDER$ is the folder name the user typed.",
+    "placeholders": {
+      "folder": {
+        "content": "$1",
+        "example": "Konode Work"
+      }
+    }
+  },
+  "onb_gdrive_folders_found": {
+    "message": "Already in your Drive:",
+    "description": "Followed by buttons, one per Konode folder already in the user's Google Drive."
   },
   "opt_optional": {
     "message": "(optional)",
     "description": "Appended to a field label the user can leave empty. Keep the parentheses."
-  },
-  "opt_drive_folder_placeholder": {
-    "message": "Leave blank to auto-create a 'Konode' folder",
-    "description": "'Konode' is the folder name the extension creates. It is data, not copy, so leave the word itself untranslated."
   },
   "opt_region_label": {
     "message": "Region"

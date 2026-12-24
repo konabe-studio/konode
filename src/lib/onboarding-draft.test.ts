@@ -15,6 +15,7 @@ const DRAFT: Omit<OnboardingDraft, "savedAt"> = {
   step: "backend",
   deviceLabel: "Laptop",
   provider: "github",
+  gdriveFolder: "Konode Work",
   githubToken: "github_pat_example",
   githubRepo: "me/konode-sync",
   githubBranch: "main",
