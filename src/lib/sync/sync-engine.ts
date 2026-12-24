@@ -19,7 +19,7 @@ import {
 import { exchangeSentTabs, queueSentTab, sentFileName } from "@/lib/sync/sent-tabs";
 import { openSentTabs } from "@/lib/sent-tabs-browser";
 import { exportExtensions } from "@/lib/handlers/extensions-handler";
-import { dataTypeAvailability, unsupportedReason, hasPermission } from "@/lib/utils/capabilities";
+import { dataTypeAvailability, unsupportedReason, hasPermission, hostPermissionPattern } from "@/lib/utils/capabilities";
 import { detectBrowser, readDeviceBrowser } from "@/lib/utils/browser-identity";
 import { HttpError, rateLimitMessage } from "@/lib/utils/retry";
 import {
@@ -240,7 +240,7 @@ export function backendOrigins(cfg: BackendConfig | undefined): string[] {
   switch (cfg.type) {
     case "webdav": {
       if (!cfg.webdav?.url) return [];
-      try { return [new URL(cfg.webdav.url).origin + "/*"]; } catch { return []; }
+      try { return [hostPermissionPattern(cfg.webdav.url)]; } catch { return []; }
     }
     case "gdrive":
       return ["https://www.googleapis.com/*", "https://oauth2.googleapis.com/*"];
@@ -249,14 +249,14 @@ export function backendOrigins(cfg: BackendConfig | undefined): string[] {
     case "gitea": {
       const base = forgeBaseUrl(cfg.gitea?.url);
       if (!base) return [];
-      try { return [new URL(base).origin + "/*"]; } catch { return []; }
+      try { return [hostPermissionPattern(base)]; } catch { return []; }
     }
     case "dropbox":
       return [...DROPBOX_ORIGINS];
     case "s3": {
       // The bucket's own origin: under virtual-hosted addressing the bucket is in the host.
       const t = s3Target(cfg.s3);
-      return t ? [t.origin + "/*"] : [];
+      return t ? [hostPermissionPattern(t.origin)] : [];
     }
     default:
       return [];

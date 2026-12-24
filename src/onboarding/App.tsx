@@ -22,7 +22,7 @@ const signInOff = (p: { signIn?: boolean; backend: BackendType }): boolean =>
 import type { BackendType, BookmarkExclusion, DataType, SyncSettings } from "@/lib/types";
 import { BookmarkExclusionTree } from "@/lib/ui/bookmark-exclusion-tree";
 import {
-  allDataTypeAvailability, ensurePermission, ensurePermissionWatched, unsupportedReason,
+  allDataTypeAvailability, ensurePermission, ensurePermissionWatched, hostPermissionPattern, unsupportedReason,
   permissionsToEnable, tabGroupsAskable, type Availability,
 } from "@/lib/utils/capabilities";
 import {
@@ -452,7 +452,7 @@ export default function OnboardingApp() {
         return;
       }
       try {
-        origins.push(new URL(effectiveWebdavUrl).origin + "/*");
+        origins.push(hostPermissionPattern(effectiveWebdavUrl));
       } catch {
         setSetupError(t("onb_err_bad_webdav_url"));
         return;
@@ -469,7 +469,7 @@ export default function OnboardingApp() {
         setSetupError(t("gitea_err_http"));
         return;
       }
-      origins.push(new URL(giteaBase).origin + "/*");
+      origins.push(hostPermissionPattern(giteaBase));
     }
     if (backend === "s3") {
       // As Gitea: synchronous, and a restored draft may carry settings Continue would refuse.
@@ -482,7 +482,7 @@ export default function OnboardingApp() {
         setSetupError(t("s3_err_bad_settings"));
         return;
       }
-      origins.push(target.origin + "/*");
+      origins.push(hostPermissionPattern(target.origin));
     }
     // Granted at sign-in already, so normally no prompt: asked again in case it was taken
     // back in the browser's settings since.

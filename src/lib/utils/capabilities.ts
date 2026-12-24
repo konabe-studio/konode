@@ -20,7 +20,7 @@
  *   - permissions.request() unimplemented on GeckoView — bugzilla 1601420,
  *     mdn/browser-compat-data#13299
  */
-import { browser } from "@/lib/utils/ext";
+import { browser, currentStore } from "@/lib/utils/ext";
 import { logger } from "@/lib/utils/logger";
 import type { DataType } from "@/lib/types";
 
@@ -175,6 +175,43 @@ export function assertDataTypeApi(type: DataType): void {
 }
 
 // ─── Permissions ──────────────────────────────────────────────────────────
+
+/**
+ * The host permission pattern for a server address the user typed: a WebDAV server, a
+ * Gitea / Forgejo instance, an S3 endpoint. Every place that asks for or checks such a
+ * permission goes through here, so the pattern Settings and setup request is the one the
+ * sync checks for.
+ *
+ * The two engines read a port in a match pattern differently:
+ *   - Chromium matches it. `https://dav.example.com:8443/*` covers that port and no other
+ *     (`URLPattern::MatchesPortPattern`), and a pattern without a port covers every port.
+ *   - Firefox does not. It takes `dav.example.com:8443` as the pattern's host NAME and
+ *     compares it with the request's host, which never carries the port, so the pattern
+ *     matches nothing at all (bugzilla 1362809 and 1468162, both open; MDN's match pattern
+ *     page says so). A pattern without a port matches the host on every port.
+ *
+ * Firefox stored the port-bearing pattern as granted, and then treated every request to
+ * the server as an ordinary cross-origin one: Konode's `Authorization` header sends a CORS
+ * preflight first, a server behind Basic auth answers that `OPTIONS` with 401, and the
+ * sync failed with "NetworkError when attempting to fetch resource" (#141, a WebDAV server
+ * on port 8443). The same kind of pattern was asked for a Gitea instance on its usual :3000
+ * and for MinIO on :9000. On a loopback address Firefox refused the request outright, since
+ * the manifest's `http://127.0.0.1/*` does not cover a pattern whose host is
+ * `127.0.0.1:8808`, and Settings said the permission was not granted. Both measured on
+ * Firefox 162 (2026-12-24) with the harness WebDAV server, behind TLS on :8443 and plain.
+ *
+ * So Firefox (the `moz-extension:` scheme, which covers its forks and Android) gets the
+ * pattern without the port, the only form it can match. Everywhere else the port stays:
+ * on Chromium it keeps the grant to the one port the user named, and an existing install
+ * holding that pattern is not asked again. WebKit (Orion) is untested either way and keeps
+ * what it had before.
+ *
+ * Throws on an address `new URL` cannot read, as the `new URL(…).origin` it replaces did.
+ */
+export function hostPermissionPattern(url: string, store: "chrome" | "firefox" = currentStore()): string {
+  const u = new URL(url);
+  return store === "firefox" ? `${u.protocol}//${u.hostname}/*` : `${u.origin}/*`;
+}
 
 /** `permissions.contains()`, never throwing — an unanswerable question is a "no". */
 export async function hasPermission(req: chrome.permissions.Permissions): Promise<boolean> {
