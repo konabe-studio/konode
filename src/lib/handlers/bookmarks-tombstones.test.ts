@@ -3,6 +3,7 @@ import {
   gcTombstones,
   mergeTombstoneLists,
   toDeletedMap,
+  toPeerDeletedMap,
   normalizePayload,
   exportBookmarkPayload,
 } from "@/lib/handlers/bookmarks-handler";
@@ -37,6 +38,33 @@ describe("tombstone helpers", () => {
     const map = Object.fromEntries(out.map((t) => [t.url, t.deletedAt]));
     expect(map.a).toBe(now - 2 * DAY);
     expect(map.c).toBe(now - 1 * DAY);
+  });
+
+  it("keeps a peer's deletion beside our own when the two fold into one record", () => {
+    // Ownership is sticky, so this device's deletion and a peer's of the same URL become one
+    // record that counts as ours. Prefer Remote honours the peer's and not ours, so the
+    // peer's time has to survive the fold.
+    const out = mergeTombstoneLists(
+      [{ url: "a", deletedAt: now - 5 * DAY, own: true }],
+      [{ url: "a", deletedAt: now - 2 * DAY, own: false }, { url: "b", deletedAt: now - DAY, own: false }]
+    );
+    expect(out.find((t) => t.url === "a")).toEqual({ url: "a", deletedAt: now - 2 * DAY, own: true, peerAt: now - 2 * DAY });
+    // A peer's record alone carries no copy of its own time.
+    expect(out.find((t) => t.url === "b")).toEqual({ url: "b", deletedAt: now - DAY, own: false });
+    const peers = toPeerDeletedMap(out);
+    expect(peers.get("a")).toBe(now - 2 * DAY);
+    expect(peers.get("b")).toBe(now - DAY);
+    // A newer deletion of our own does not move the peer's time, and an own record with no
+    // peer's deletion folded in names none.
+    const again = mergeTombstoneLists(out, [{ url: "a", deletedAt: now, own: true }, { url: "c", deletedAt: now, own: true }]);
+    expect(toPeerDeletedMap(again).get("a")).toBe(now - 2 * DAY);
+    expect(toPeerDeletedMap(again).has("c")).toBe(false);
+  });
+
+  it("does not publish the peer's time it keeps on a record of our own", async () => {
+    await setTombstones([{ url: "https://gone.example/", deletedAt: now - DAY, own: true, peerAt: now - 2 * DAY }]);
+    const out = await exportBookmarkPayload();
+    expect(out.tombstones).toEqual([{ url: "https://gone.example/", deletedAt: now - DAY }]);
   });
 
   it("toDeletedMap keeps the max deletedAt per url", () => {

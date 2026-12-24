@@ -103,6 +103,27 @@ describe("a bookmark a merge created carries the peer's date, not the moment of 
     expect(exported(out, "https://a.com")?.dateAdded).toBeGreaterThanOrEqual(before);
   });
 
+  it("publishes the date the peer gave a folder the merge made, and a folder of our own as is", async () => {
+    // A device copying the folder from this one dates its copy by what it reads here.
+    const savedAt = Date.now() - DAY;
+    const mine = await chrome.bookmarks.create({ parentId: "1", title: "Mine" });
+    await importBookmarks(payload([
+      { id: "p-f", parentId: "1", title: "Theirs", dateAdded: savedAt, children: [bookmark("p1", "https://a.com", savedAt)] },
+      { id: "p-m", parentId: "1", title: "Mine", dateAdded: savedAt, children: [bookmark("p2", "https://b.com", savedAt)] },
+    ]), "merge", "lww");
+
+    const bar = (await exportBookmarkPayload()).tree[0].children![0].children!;
+    expect(bar.find((n) => n.title === "Theirs")?.dateAdded).toBe(savedAt);
+    expect(bar.find((n) => n.title === "Mine")?.dateAdded).toBe(mine.dateAdded);
+
+    // The folder's record goes with the folder.
+    const theirs = (await chrome.bookmarks.getChildren("1")).find((c) => c.title === "Theirs")!;
+    expect((await getMergeDates()).some((r) => r.id === theirs.id)).toBe(true);
+    await chrome.bookmarks.removeTree(theirs.id);
+    await exportBookmarkPayload();
+    expect((await getMergeDates()).some((r) => r.id === theirs.id)).toBe(false);
+  });
+
   it("forgets the record when the bookmark goes or its URL is edited", async () => {
     await importBookmarks(payload([
       bookmark("p1", "https://a.com", Date.now() - DAY),

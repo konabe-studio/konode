@@ -82,6 +82,12 @@ export interface Tombstone {
   // among them are caught on the way out instead, by the rule that we never publish a
   // tombstone for a URL we still hold.
   own?: boolean;
+  // On a record of our own: the newest deletion of the same URL a PEER published. Local-only,
+  // like `own`. Ownership is sticky when two records of one URL fold, so without it a peer's
+  // deletion of a URL we deleted as well would vanish into ours, and Prefer Remote, which
+  // honours other devices' deletions and not this one's, could not see it (a stale peer then
+  // handed the bookmark back). A record that is not ours needs none: its `deletedAt` is it.
+  peerAt?: number;
 }
 
 // A move marker: a URL was last (re)placed into its folder at `at`. Lets bookmark
@@ -220,10 +226,15 @@ export interface CreatedRecord {
  * export read the peer's date in place of the browser's for as long as the bookmark is the one
  * the merge made. Local-only, by local id; `url` is what it was created under, so a URL edit
  * ends it, and a bookmark added again by hand is a new id with its own date.
+ *
+ * A FOLDER a merge created has one too, without `url`: Step D prunes a folder a peer recorded
+ * deleting only when the folder is not newer than the record, and a folder made again from a
+ * file read before the deletion (or from a stale peer's) looked newer and stayed as an empty
+ * shell. It ends when the id is no longer a folder here. A folder made here by hand has none.
  */
 export interface MergeDateRecord {
   id: string;
-  url: string;
+  url?: string;      // absent for a folder
   dateAdded: number; // epoch ms, the peer's
   at: number;        // epoch ms, when the merge created it; the record expires with the tombstone TTL
 }
