@@ -1220,12 +1220,18 @@ export async function importBookmarks(
     // Capture our own deletions/moves before folding in the peer's, so the merge
     // can compare "mine vs theirs" (matters for prefer-* and move LWW). Then
     // persist the merged logs so this device propagates them onward.
+    // The peer's placement and rename records are expired here exactly as ours are when
+    // stored. A peer that stopped syncing never expires its own, so its file keeps records
+    // past the 90 days long after ours dropped them, and with nothing of ours to compare,
+    // each one won again on every sync: every stale peer moved its bookmarks back to its
+    // own order, one peer after another, without end (Orion on iOS, 2026-12-15, 86 records
+    // from August and early September in eight stale peers' files).
     const logs: MergeLogs = {
       tombstones: { local: await getTombstones(), remote: remoteTombstones },
-      moves: { local: await getMoves(), remote: remoteMoves },
-      folderMoves: { local: await getFolderMoves(), remote: remoteFolderMoves },
-      titles: { local: await getTitles(), remote: remoteTitles },
-      folderRenames: { local: await getFolderRenames(), remote: remoteFolderRenames },
+      moves: { local: await getMoves(), remote: gcMoves(remoteMoves) },
+      folderMoves: { local: await getFolderMoves(), remote: gcFolderMoves(remoteFolderMoves) },
+      titles: { local: await getTitles(), remote: gcTitles(remoteTitles) },
+      folderRenames: { local: await getFolderRenames(), remote: gcFolderRenames(remoteFolderRenames) },
       folderDeletes: { remote: remoteFolderDeletes },
     };
     // Folded in as the PEER's, never as ours. Keeping them is what stops a stale peer
