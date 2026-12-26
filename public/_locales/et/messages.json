@@ -30,13 +30,13 @@
     "message": "Ava kõik"
   },
   "popup_sessions_head": {
-    "message": "Sessioonid muudest seadmetest"
+    "message": "Muud seadmed"
   },
   "popup_unknown_device": {
     "message": "Tundmatu seade"
   },
   "onb_get_started": {
-    "message": "Alustame siis"
+    "message": "Vali andmeruum"
   },
   "onb_backend_title": {
     "message": "Vali oma andmeruum"
@@ -64,5 +64,26 @@
   },
   "stream_synced": {
     "message": "sünkroonis"
+  },
+  "datatype_extensions": {
+    "message": "Lisamoodulid"
+  },
+  "stream_off": {
+    "message": "väljas"
+  },
+  "stream_syncing": {
+    "message": "sünkroonin…"
+  },
+  "stream_pending": {
+    "message": "ootan"
+  },
+  "popup_pause": {
+    "message": "Peata automaatne sünkroonimine"
+  },
+  "popup_resume": {
+    "message": "Jätka"
+  },
+  "popup_status_paused": {
+    "message": "Peatatud"
   }
 }
