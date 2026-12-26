@@ -2021,6 +2021,66 @@ describe("explainSyncFailure: a request that never left the browser", () => {
   });
 });
 
+describe("a server address with a port on Firefox (#141)", () => {
+  // Firefox reads the port in `https://dav.example.com:8443/*` as part of the host name, so
+  // the pattern 1.7.0 asked for matched no request: every sync went out cross-origin and
+  // died on the server's 401 to the CORS preflight ("NetworkError when attempting to fetch
+  // resource"). The check below has to ask for the pattern Settings now requests, or an
+  // install holding the old one is never told to press Save.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const c = chrome as any;
+  const savedPermissions = c.permissions;
+  afterEach(() => {
+    delete c.runtime.getURL;
+    c.permissions = savedPermissions;
+  });
+  const onFirefox = () => { c.runtime.getURL = (p: string) => `moz-extension://0f4c2a91-uuid/${p}`; };
+  /** Firefox's answer for patterns it stored as granted, by the pattern each one names. */
+  const holding = (...granted: string[]) => {
+    c.permissions = {
+      contains: ({ origins = [] }: { origins?: string[] }) => Promise.resolve(origins.every((o) => granted.includes(o))),
+      request: () => Promise.resolve(true),
+    };
+  };
+  const webdav = {
+    type: "webdav" as const, label: "WebDAV", enabled: true,
+    webdav: { url: "https://dav.example.com:8443/Konode", username: "u", password: "p" },
+  };
+  const networkError = () => new TypeError("NetworkError when attempting to fetch resource.");
+
+  it("checks for the pattern without the port, for every backend on a host of the user's own", () => {
+    onFirefox();
+    expect(backendOrigins(webdav)).toEqual(["https://dav.example.com/*"]);
+    expect(backendOrigins({ type: "gitea", label: "Gitea", enabled: true, gitea: { url: "https://git.example.com:3000", token: "t", repo: "me/sync" } }))
+      .toEqual(["https://git.example.com/*"]);
+    expect(backendOrigins({ type: "s3", label: "S3", enabled: true, s3: { endpoint: "https://minio.example.com:9000", bucket: "sync" } }))
+      .toEqual(["https://minio.example.com/*"]);
+  });
+
+  it("sends an install that holds only 1.7.0's pattern to Settings, where Save asks for the right one", async () => {
+    onFirefox();
+    holding("https://dav.example.com:8443/*");
+    const msg = await explainSyncFailure(networkError(), webdav);
+
+    expect(msg.startsWith(PERMISSION_LOST_PREFIX)).toBe(true);
+    expect(msg).toContain("dav.example.com:8443");
+    expect(msg).toContain("press Save");
+  });
+
+  it("blames the network, not the permission, once the pattern without the port is held", async () => {
+    onFirefox();
+    holding("https://dav.example.com:8443/*", "https://dav.example.com/*");
+    expect(await explainSyncFailure(networkError(), webdav)).toBe("NetworkError when attempting to fetch resource.");
+  });
+
+  it("still asks Chromium for the port it named", async () => {
+    c.runtime.getURL = (p: string) => `chrome-extension://abcdefghijklmnop/${p}`;
+    expect(backendOrigins(webdav)).toEqual(["https://dav.example.com:8443/*"]);
+    holding("https://dav.example.com:8443/*");
+    expect(await explainSyncFailure(networkError(), webdav)).toBe("NetworkError when attempting to fetch resource.");
+  });
+});
+
 describe("conflictsThatCanExist: a leftover conflict about a peer's tab list", () => {
   // An older build queued conflicts for sessions and extensions too, and after the gate
   // narrowed nothing re-queues or clears them: the banner would ask forever which of two

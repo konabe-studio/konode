@@ -37,6 +37,17 @@ All notable changes to Konode. Format loosely follows
 
 ### Fixed
 
+- **Firefox syncs with a WebDAV server whose address has a port (#141).** On Firefox, a
+  server at an address such as `https://dav.example.com:8443/Konode` failed every sync with
+  "NetworkError when attempting to fetch resource." Firefox accepted the permission Konode
+  asked for to reach the server, but it does not read a port in such a permission, so the
+  permission never applied. A WebDAV server on the same computer at an address with a port
+  could not even be saved: Settings said the permission was not granted. Konode's
+  permission for a Gitea or Forgejo instance on a port had the same flaw. Konode now asks
+  Firefox for the server without the port, which covers it. If you set Konode up this way on
+  Firefox before, open Settings → Storage, press **Save** once and allow what Firefox asks
+  for. Chrome, Edge and the other Chromium browsers read the port, so there Konode still asks
+  for that one port only.
 - **A bookmark you deleted could come back.** If another device was copying it from this one
   at about the moment you deleted it, the copy counted as newer than your deletion: the
   bookmark returned here and stayed on the other device. A copy now counts from when the

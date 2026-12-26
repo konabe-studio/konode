@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   apiPresent, eventPresent, dataTypeApiPresent, dataTypeAvailability, allDataTypeAvailability,
-  assertDataTypeApi, ensurePermission, ensurePermissionWatched, hasPermission, isAndroid, permissionState,
+  assertDataTypeApi, ensurePermission, ensurePermissionWatched, hasPermission, hostPermissionPattern, isAndroid,
+  permissionState,
   resetCapabilityCache,
 } from "@/lib/utils/capabilities";
 import { registerBookmarkListeners, exportBookmarks } from "@/lib/handlers/bookmarks-handler";
@@ -353,6 +354,47 @@ describe("identifying the platform", () => {
     } finally {
       Object.defineProperty(globalThis.navigator, "userAgent", { value: ua, configurable: true });
     }
+  });
+});
+
+describe("the host permission pattern for a server address (#141)", () => {
+  // Firefox 162 with a WebDAV server on :8443: every sync failed with "NetworkError when
+  // attempting to fetch resource". Firefox reads `dav.example.com:8443` in a match pattern
+  // as the host name, so the granted pattern matched no request, the fetch went out as a
+  // cross-origin one, and the server answered its CORS preflight with 401.
+  const firefox = () => replace("runtime", { ...api.runtime, getURL: (p: string) => `moz-extension://0f4c2a91-uuid/${p}` });
+  const chromium = () => replace("runtime", { ...api.runtime, getURL: (p: string) => `chrome-extension://abcdefghijklmnop/${p}` });
+
+  it("leaves the port out on Firefox, the only form Firefox can match", () => {
+    firefox();
+    expect(hostPermissionPattern("https://dav.example.com:8443/Konode")).toBe("https://dav.example.com/*");
+    // MinIO's default port, and the Gitea one.
+    expect(hostPermissionPattern("https://minio.example.com:9000")).toBe("https://minio.example.com/*");
+    expect(hostPermissionPattern("http://localhost:3000/gitea")).toBe("http://localhost/*");
+    // A loopback server: the manifest offers `http://127.0.0.1/*`, which Firefox does not
+    // read as covering a pattern whose host is `127.0.0.1:8808`.
+    expect(hostPermissionPattern("http://127.0.0.1:8808/dav/")).toBe("http://127.0.0.1/*");
+    expect(hostPermissionPattern("https://[::1]:8443/dav/")).toBe("https://[::1]/*");
+  });
+
+  it("keeps the port on Chromium, which matches it and so grants that port alone", () => {
+    chromium();
+    expect(hostPermissionPattern("https://dav.example.com:8443/Konode")).toBe("https://dav.example.com:8443/*");
+    expect(hostPermissionPattern("https://minio.example.com:9000")).toBe("https://minio.example.com:9000/*");
+    expect(hostPermissionPattern("http://127.0.0.1:8808/dav/")).toBe("http://127.0.0.1:8808/*");
+  });
+
+  it("gives the same pattern on both when the address names no port", () => {
+    for (const store of ["chrome", "firefox"] as const) {
+      expect(hostPermissionPattern("https://app.koofr.net/dav/Koofr", store)).toBe("https://app.koofr.net/*");
+      // The default port is no port at all, and neither are the credentials.
+      expect(hostPermissionPattern("https://u:p@dav.example.com:443/x", store)).toBe("https://dav.example.com/*");
+    }
+  });
+
+  it("throws on an address it cannot read, as new URL did", () => {
+    expect(() => hostPermissionPattern("not a url", "firefox")).toThrow();
+    expect(() => hostPermissionPattern("", "chrome")).toThrow();
   });
 });
 

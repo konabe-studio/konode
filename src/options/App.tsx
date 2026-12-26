@@ -11,7 +11,7 @@ import {
 } from "@/lib/backends/dropbox-oauth";
 import {
   allDataTypeAvailability, dataTypeAvailability, dataTypeApiPresent, ensurePermission,
-  hasPermission, unsupportedReason, eventPresent, permissionsToEnable, tabGroupsAskable,
+  hasPermission, hostPermissionPattern, unsupportedReason, eventPresent, permissionsToEnable, tabGroupsAskable,
   type Availability, type PermissionOutcome,
 } from "@/lib/utils/capabilities";
 
@@ -1039,7 +1039,7 @@ export default function OptionsApp() {
     if (!url) return "bad-url";
     if (isRefusedHttpUrl(url)) return "insecure";
     try {
-      const origin = new URL(url).origin + "/*";
+      const origin = hostPermissionPattern(url);
       return await ensurePermission({ origins: [origin] });
     } catch {
       return "bad-url";
@@ -1067,7 +1067,7 @@ export default function OptionsApp() {
     const base = forgeBaseUrl(getBackend("gitea")?.gitea?.url);
     if (!base) return "bad-url";
     if (!isSecureBackendUrl(base)) return "insecure";
-    return await ensurePermission({ origins: [new URL(base).origin + "/*"] });
+    return await ensurePermission({ origins: [hostPermissionPattern(base)] });
   };
 
   const giteaPermissionError = (outcome: PermissionOutcome | "bad-url" | "insecure"): string =>
@@ -1088,7 +1088,7 @@ export default function OptionsApp() {
     const target = s3Target(c);
     if (!target) return "bad-url";
     if (!isSecureBackendUrl(target.origin)) return "insecure";
-    return await ensurePermission({ origins: [target.origin + "/*"] });
+    return await ensurePermission({ origins: [hostPermissionPattern(target.origin)] });
   };
 
   const s3PermissionError = (outcome: PermissionOutcome | "bad-url" | "insecure"): string =>
