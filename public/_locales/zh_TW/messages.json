@@ -30,7 +30,7 @@
     "message": "Konode | 私人書籤與分頁同步"
   },
   "extension_description": {
-    "message": "隱私優先的瀏覽器同步，資料存放在你自己的空間：Google Drive、WebDAV、GitHub。"
+    "message": "將書籤、分頁、瀏覽記錄和擴充功能同步到你自己擁有的儲存空間：Google Drive、Dropbox、GitHub、WebDAV 或 S3。可選擇加密。"
   },
   "status_idle": {
     "message": "就緒"

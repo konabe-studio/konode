@@ -1,6 +1,6 @@
 {
   "extension_description": {
-    "message": "Sincronizzazione del browser incentrata sulla privacy, sul tuo spazio di archiviazione: Google Drive, WebDAV, GitHub."
+    "message": "Sincronizza segnalibri, schede, cronologia ed estensioni dove vuoi: Google Drive, Dropbox, GitHub, WebDAV o S3. Cifratura opzionale."
   },
   "datatype_bookmarks": {
     "message": "Segnalibri"
